@@ -1,35 +1,23 @@
-
 const express = require("express");
 const router = express.Router();
 
-// Import authentication middleware
 const authMiddleware = require("../middleware/authMiddleware");
 
-// Import poll controller functions
 const {
-    createPoll,
-    getPolls,
-    getPollById,
-    votePoll,
-    deletePoll
+  createPoll,
+  getPolls,
+  getPollById,
+  votePoll,
+  deletePoll
 } = require("../controllers/pollController");
 
-// Protect all poll routes
-router.use(authMiddleware);
-
-// Get all polls
+// Public read routes (guest visitors can view polls)
 router.get("/", getPolls);
-
-// Create a new poll
-router.post("/", createPoll);
-
-// Get a single poll
 router.get("/:pollId", getPollById);
 
-// Vote in a poll
-router.post("/:pollId/vote", votePoll);
-
-// Delete a poll
-router.delete("/:pollId", deletePoll);
+// Protected write/vote/delete routes (login required)
+router.post("/", authMiddleware, createPoll);
+router.post("/:pollId/vote", authMiddleware, votePoll);
+router.delete("/:pollId", authMiddleware, deletePoll);
 
 module.exports = router;

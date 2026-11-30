@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const pollSchema = new mongoose.Schema(
@@ -7,6 +6,12 @@ const pollSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true
+    },
+
+    type: {
+      type: String,
+      trim: true,
+      default: "Shonen"
     },
 
     options: [
@@ -23,7 +28,7 @@ const pollSchema = new mongoose.Schema(
             ref: "User"
           }
         ]
-        }
+      }
     ],
 
     author: {

@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
@@ -8,9 +7,6 @@
   <title>Community Hub - Anemria</title>
 
   <script src="js/script.js"></script>
-<script src="js/header.js"></script>
-<script src="js/api.js"></script>
-<script src="js/community.js"></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,6 +14,46 @@
 
   <link rel="stylesheet" href="css/style5.css?v=4">
   <link rel="stylesheet" href="css/header.css">
+
+  <style>
+    .pw-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+    .pw-wrap input {
+      width: 100%;
+      padding-right: 44px;
+    }
+    .pw-eye {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 32px;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-size: 16px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.9;
+      z-index: 2;
+    }
+    .pw-eye:hover,
+    .pw-eye:focus-visible {
+      opacity: 1;
+    }
+    input[type="password"]::-ms-reveal,
+    input[type="password"]::-ms-clear {
+      display: none;
+    }
+  </style>
 </head>
 <body>
 
@@ -217,7 +253,7 @@
     <form id="authForm">
 
       <!-- Username: signup only -->
-      <label id="usernameRow">Username
+      <label id="usernameRow" hidden>Username
         <input
           id="authUser"
           type="text"
@@ -225,30 +261,35 @@
           minlength="3"
           autocomplete="username"
           placeholder="Enter your username"
-          required
         >
       </label>
 
       <!-- Email: login and signup -->
-      <label id="emailRow" hidden>Email
+      <label id="emailRow">Email
         <input
           id="authEmail"
           type="email"
           autocomplete="email"
           placeholder="Enter your email"
+          required
         >
       </label>
 
       <!-- Password -->
       <label>Password
-        <input
-          id="authPass"
-          type="password"
-          minlength="8"
-          autocomplete="current-password"
-          placeholder="Enter your password"
-          required
-        >
+        <div class="pw-wrap">
+          <input
+            id="authPass"
+            type="password"
+            minlength="8"
+            autocomplete="current-password"
+            placeholder="Enter your password"
+            required
+          >
+          <button type="button" class="pw-eye" id="togglePass" aria-label="Show password" aria-pressed="false">
+            &#128065;
+          </button>
+        </div>
       </label>
 
       <!-- Profile picture: signup only -->
@@ -354,6 +395,8 @@
     </div>
   </template>
 
+  <script src="http://localhost:5000/socket.io/socket.io.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/community.js"></script>
 
 </body>
