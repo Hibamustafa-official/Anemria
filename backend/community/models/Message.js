@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const messageSchema = new mongoose.Schema(
@@ -31,10 +30,16 @@ const messageSchema = new mongoose.Schema(
   }
 );
 
-// Index for faster conversation queries
+// Indexes for faster conversation queries in both directions
 messageSchema.index({
   sender: 1,
   receiver: 1,
+  createdAt: 1
+});
+
+messageSchema.index({
+  receiver: 1,
+  sender: 1,
   createdAt: 1
 });
 

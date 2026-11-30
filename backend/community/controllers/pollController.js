@@ -1,10 +1,9 @@
-
 const Poll = require("../models/Poll");
 
 // Create Poll
 const createPoll = async (req, res) => {
   try {
-    const { question, options, expiresAt } = req.body;
+    const { question, type, options, expiresAt } = req.body;
 
     if (!question || !question.trim()) {
       return res.status(400).json({
@@ -21,9 +20,10 @@ const createPoll = async (req, res) => {
     }
 
     const cleanedOptions = options.map((option) => ({
-      text: typeof option === "string"
-        ? option.trim()
-        : option.text.trim(),
+      text:
+        typeof option === "string"
+          ? option.trim()
+          : (option.text || "").trim(),
       votes: []
     }));
 
@@ -36,10 +36,13 @@ const createPoll = async (req, res) => {
 
     const poll = await Poll.create({
       question: question.trim(),
+      type: type && type.trim() ? type.trim() : "Shonen",
       options: cleanedOptions,
       author: req.userId,
       expiresAt: expiresAt || null
     });
+
+    await poll.populate("author", "username profilePicture");
 
     res.status(201).json({
       success: true,
@@ -99,15 +102,12 @@ const getPollById = async (req, res) => {
   }
 };
 
-// Vote in Poll
+// Vote or Toggle Vote in Poll
 const votePoll = async (req, res) => {
   try {
     const { optionIndex } = req.body;
 
-    if (
-      optionIndex === undefined ||
-      !Number.isInteger(optionIndex)
-    ) {
+    if (optionIndex === undefined || !Number.isInteger(optionIndex)) {
       return res.status(400).json({
         success: false,
         message: "A valid option index is required."
@@ -123,49 +123,49 @@ const votePoll = async (req, res) => {
       });
     }
 
-    if (
-      poll.expiresAt &&
-      new Date(poll.expiresAt) <= new Date()
-    ) {
+    if (poll.expiresAt && new Date(poll.expiresAt) <= new Date()) {
       return res.status(400).json({
         success: false,
         message: "This poll has expired."
       });
     }
 
-    if (
-      optionIndex < 0 ||
-      optionIndex >= poll.options.length
-    ) {
+    if (optionIndex < 0 || optionIndex >= poll.options.length) {
       return res.status(400).json({
         success: false,
         message: "Invalid poll option."
       });
     }
 
-    const userId = req.userId;
+    const userIdStr = req.userId.toString();
 
-    // Check if user has already voted
-    const alreadyVoted = poll.options.some((option) =>
-      option.votes.some(
-        (voterId) => voterId.toString() === userId
-      )
-    );
+    let previousOptionIndex = -1;
+    poll.options.forEach((opt, idx) => {
+      const hasVoted = opt.votes.some(
+        (voterId) => voterId.toString() === userIdStr
+      );
+      if (hasVoted) {
+        previousOptionIndex = idx;
+      }
+      opt.votes = opt.votes.filter(
+        (voterId) => voterId.toString() !== userIdStr
+      );
+    });
 
-    if (alreadyVoted) {
-      return res.status(400).json({
-        success: false,
-        message: "You have already voted in this poll."
-      });
+    // Agar user ne usi option par dobara click kiya to vote remove ho jayega
+    if (previousOptionIndex !== optionIndex) {
+      poll.options[optionIndex].votes.push(req.userId);
     }
 
-    poll.options[optionIndex].votes.push(userId);
-
     await poll.save();
+    await poll.populate("author", "username profilePicture");
 
     res.json({
       success: true,
-      message: "Vote submitted successfully.",
+      message:
+        previousOptionIndex === optionIndex
+          ? "Vote removed."
+          : "Vote updated successfully.",
       poll
     });
   } catch (error) {

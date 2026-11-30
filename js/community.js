@@ -1,495 +1,1028 @@
 /* ==========================================================
-   ANEMRIA HUB - community.js  (Community Hub page)
-   Everything is saved in this browser only (localStorage).
-   Later this file will be connected to Firebase.
-   Dark / light theme is handled by js/script.js
-
-   Contents
-   1. Data
-   2. Pictures (DP)
-   3. Tabs, page text and stats
-   4. Login / sign up
-   5. Polls
-   6. Friends
-   7. Messages
-   8. Draw everything
-   9. Opened from the home page (#create, #poll=ID, #login, #friends)
+   ANEMRIA HUB - community.js  (Backend API + Socket.IO)
    ========================================================== */
 
 const $ = id => document.getElementById(id);
 const tpl = id => $(id).content.firstElementChild.cloneNode(true);
-const HINT = $("dmHint");                       // kept, because the message box is cleared often
-const DB_KEY = "anemria_community_v1", ME_KEY = "anemria_me";
+const HINT = $("dmHint");
+const TOKEN_KEY = "anemria_token";
+const USER_KEY = "anemria_user";
 
-/* ===== 1. DATA ===== */
-function seedPolls(){
+function seedPolls() {
   const P = [
-    ["Shonen","Best shonen of all time?",["One Piece","Naruto","Bleach","Dragon Ball"]],
-    ["Romance","Best romance anime?",["Your Name","Toradora!","Kaguya-sama: Love Is War","Horimiya"]],
-    ["Fantasy","Which fantasy world would you visit?",["Fullmetal Alchemist","Frieren","Mushoku Tensei","Made in Abyss"]],
-    ["Sci-Fi","Best sci-fi anime?",["Steins;Gate","Cowboy Bebop","Psycho-Pass","Ghost in the Shell"]],
-    ["Comedy","Funniest anime?",["Gintama","KonoSuba","One Punch Man","Nichijou"]],
-    ["Horror","Scariest anime?",["Another","Parasyte","Higurashi","Junji Ito Collection"]],
-    ["Slice of Life","Most relaxing anime?",["Barakamon","Laid-Back Camp","Mushishi","Non Non Biyori"]],
-    ["Sports","Best sports anime?",["Haikyu!!","Blue Lock","Kuroko’s Basketball","Slam Dunk"]]
+    ["Shonen", "Best shonen of all time?", ["One Piece", "Naruto", "Bleach", "Dragon Ball"]],
+    ["Romance", "Best romance anime?", ["Your Name", "Toradora!", "Kaguya-sama: Love Is War", "Horimiya"]],
+    ["Fantasy", "Which fantasy world would you visit?", ["Fullmetal Alchemist", "Frieren", "Mushoku Tensei", "Made in Abyss"]],
+    ["Sci-Fi", "Best sci-fi anime?", ["Steins;Gate", "Cowboy Bebop", "Psycho-Pass", "Ghost in the Shell"]],
+    ["Comedy", "Funniest anime?", ["Gintama", "KonoSuba", "One Punch Man", "Nichijou"]],
+    ["Horror", "Scariest anime?", ["Another", "Parasyte", "Higurashi", "Junji Ito Collection"]],
+    ["Slice of Life", "Most relaxing anime?", ["Barakamon", "Laid-Back Camp", "Mushishi", "Non Non Biyori"]],
+    ["Sports", "Best sports anime?", ["Haikyu!!", "Blue Lock", "Kuroko’s Basketball", "Slam Dunk"]]
   ];
-  return P.map((p,i)=>({id:"s"+i, type:p[0], q:p[1], opts:p[2], votes:{}, owner:null, byName:"Anemria", at:Date.now()-i*1000}));
+  return P.map((p, i) => ({
+    id: "s" + i,
+    isSeed: true,
+    type: p[0],
+    q: p[1],
+    opts: p[2],
+    optionCounts: [0, 0, 0, 0],
+    votesByUser: {},
+    totalVotes: 0,
+    ownerId: null,
+    byName: "Anemria",
+    byDp: "",
+    at: Date.now() - i * 1000
+  }));
 }
-const uk = n => n.trim().toLowerCase();                   // username key
-function loadDB(){
-  let d = null;
-  try{ d = JSON.parse(localStorage.getItem(DB_KEY)); }catch(e){}
-  if(!d || !d.users) d = {users:{}, polls:seedPolls(), requests:[], friends:[], chats:{}, links:{}};
-  if(!d.links) d.links = {};                              // "connected over" text for each friend pair
-  /* polls made by the older version: find the owner from the saved name */
-  d.polls.forEach(p=>{
-    if(!("owner" in p)){
-      const k = uk(p.by || "");
-      p.owner = d.users[k] ? k : null;
-      p.byName = p.byName || p.by || "Anemria";
-    }
-  });
-  return d;
-}
-let db = loadDB();
-const save = () => { try{ localStorage.setItem(DB_KEY, JSON.stringify(db)); }catch(e){} };
-save();
 
-/* Logged-in user is kept per tab (sessionStorage), so two tabs can be two different users. */
-let me = sessionStorage.getItem(ME_KEY);
-if(me && !db.users[me]) me = null;
+let me = null;
+let polls = [];
+let people = [];
+let incomingReqs = [];
+let sentReqs = [];
+let friendsList = [];
+let messagesByFriend = {};
+
 let typeFilter = "All", mineOnly = false, chatWith = null, signup = false;
 
-const nameOf = k => db.users[k] ? db.users[k].name : k;
-const pairKey = (a,b) => [a,b].sort().join("|");
-const isFriend = (a,b) => db.friends.includes(pairKey(a,b));
-const friendsOf = k => db.friends.filter(p=>p.split("|").includes(k)).map(p=>p.split("|").find(x=>x!==k));
-const sentTo = k => db.requests.some(r=>r.from===me && r.to===k);
-const gotFrom = k => db.requests.some(r=>r.from===k && r.to===me);
-const linkOf = k => db.links[pairKey(me,k)] || "";        // anime a friendship started with
-const fmt = n => n>=1000 ? (n/1000).toFixed(1).replace(/\.0$/,"")+"k" : String(n);
+const myId = () => me ? String(me.id || me._id) : null;
+const fmt = n => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
+const isFriendId = id => friendsList.some(f => String(f._id) === String(id));
+const findSentReq = id => sentReqs.find(r => String((r.receiver && r.receiver._id) || r.receiver) === String(id));
+const findIncomingReq = id => incomingReqs.find(r => String((r.sender && r.sender._id) || r.sender) === String(id));
+const findFriendObj = id => friendsList.find(f => String(f._id) === String(id));
 
-async function hash(text){
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
+/* ===== ANEMRIA POP-UP NOTIFICATION ===== */
+let toastTimer = null;
+function removeAnemriaToast() {
+  clearTimeout(toastTimer);
+  const el = document.getElementById("anemria-toast");
+  if (el) el.remove();
 }
 
-/* ===== 2. PICTURES (DP) ===== */
-/* Crops the picture to a square and shrinks it, so it takes very little storage. */
-function fileToDp(file){
-  return new Promise(resolve=>{
-    if(!file || !file.type.startsWith("image/") || file.size>8*1024*1024) return resolve(null);
+function showAnemriaToast(title, bodyText, opts = {}) {
+  let box = document.getElementById("anemria-toast");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "anemria-toast";
+    box.style.cssText =
+      "position:fixed;top:16px;right:16px;z-index:9999;max-width:340px;" +
+      "background:#18142b;color:#fff;border:1px solid rgba(255,255,255,0.18);" +
+      "border-radius:12px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,0.45);" +
+      "font-family:Poppins,sans-serif;";
+    document.body.appendChild(box);
+  }
+
+  const hasActions = Boolean(opts.onAccept || opts.onReject);
+  box.innerHTML =
+    `<div style="display:flex;gap:10px;align-items:flex-start;">` +
+    `<div style="flex:1;">` +
+    `<div style="font-weight:700;font-size:13px;color:#ff79c6;">Anemria</div>` +
+    `<div style="font-weight:600;font-size:13px;margin-top:2px;">${title}</div>` +
+    (bodyText ? `<div style="font-size:12px;opacity:0.85;margin-top:2px;">${bodyText}</div>` : "") +
+    `</div>` +
+    `<button type="button" class="toast-close" aria-label="Close" style="background:none;border:none;color:#fff;font-size:16px;cursor:pointer;line-height:1;">&times;</button>` +
+    `</div>` +
+    (hasActions
+      ? `<div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end;">` +
+        (opts.onAccept
+          ? `<button type="button" class="btn go small toast-accept">Accept</button>`
+          : "") +
+        (opts.onReject
+          ? `<button type="button" class="btn small toast-reject">Reject</button>`
+          : "") +
+        `</div>`
+      : "");
+
+  box.querySelector(".toast-close").onclick = removeAnemriaToast;
+
+  if (opts.onAccept && box.querySelector(".toast-accept")) {
+    box.querySelector(".toast-accept").onclick = async () => {
+      removeAnemriaToast();
+      await opts.onAccept();
+    };
+  }
+
+  if (opts.onReject && box.querySelector(".toast-reject")) {
+    box.querySelector(".toast-reject").onclick = async () => {
+      removeAnemriaToast();
+      await opts.onReject();
+    };
+  }
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(removeAnemriaToast, hasActions ? 8000 : 4500);
+}
+
+/* ===== SOCKET.IO CLIENT ===== */
+const socket = typeof io !== "undefined" ? io("http://localhost:5000") : null;
+
+function joinSocketRoom() {
+  if (socket && me && myId()) {
+    socket.emit("join_user", myId());
+  }
+}
+
+if (socket) {
+  socket.on("connect", joinSocketRoom);
+
+  socket.on("new_private_message", (payload) => {
+    if (!payload || !payload.message) return;
+    const msg = payload.message;
+    const senderId = String(msg.sender);
+    messagesByFriend[senderId] = messagesByFriend[senderId] || [];
+
+    const exists = messagesByFriend[senderId].some(m => String(m._id) === String(msg._id));
+    if (!exists) {
+      messagesByFriend[senderId].push(msg);
+    }
+
+    renderChats();
+    if (String(chatWith) === senderId) {
+      renderDM();
+    }
+  });
+
+  socket.on("new_friend_request", async (payload) => {
+    if (!me) return;
+    await loadSocialFromBackend();
+    renderAll();
+
+    const who = (payload && payload.senderName) || "Someone";
+    const why = payload && payload.anime ? `Wants to talk about ${payload.anime}` : "Sent you a friend request";
+    const reqObj = payload && payload.senderId ? findIncomingReq(payload.senderId) : incomingReqs[0];
+
+    showAnemriaToast(
+      `${who} sent a request`,
+      `${why} — you can Accept or Reject here or in Friends tab.`,
+      reqObj
+        ? {
+            onAccept: () => acceptReqById(reqObj._id),
+            onReject: () => rejectReqById(reqObj._id)
+          }
+        : {}
+    );
+  });
+}
+
+/* ===== 1. PICTURES (DP) ===== */
+function fileToDp(file) {
+  return new Promise(resolve => {
+    if (!file || !file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) return resolve(null);
     const url = URL.createObjectURL(file), img = new Image();
-    img.onload = ()=>{
+    img.onload = () => {
       const S = 128, c = document.createElement("canvas"); c.width = c.height = S;
       const side = Math.min(img.width, img.height);
-      c.getContext("2d").drawImage(img, (img.width-side)/2, (img.height-side)/2, side, side, 0, 0, S, S);
+      c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL("image/jpeg", .82));
+      resolve(c.toDataURL("image/jpeg", 0.82));
     };
-    img.onerror = ()=>{ URL.revokeObjectURL(url); resolve(null); };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
     img.src = url;
   });
 }
-function fillAv(el, name, dp){
-  el.textContent = "";
-  if(dp){ const im = document.createElement("img"); im.alt = ""; im.src = dp; el.appendChild(im); }
-  else el.textContent = (name || "?")[0].toUpperCase();
-}
-const userAv = (el, k) => fillAv(el, nameOf(k), db.users[k] && db.users[k].dp);
 
-/* ===== 3. TABS, PAGE TEXT AND STATS ===== */
-const TABS = ["polls","friends","messages"];
+function fillAv(el, name, dp) {
+  el.textContent = "";
+  if (dp) {
+    const im = document.createElement("img");
+    im.alt = "";
+    im.src = dp;
+    el.appendChild(im);
+  } else {
+    el.textContent = (name || "?")[0].toUpperCase();
+  }
+}
+
+/* ===== 2. TABS, PAGE TEXT AND STATS ===== */
+const TABS = ["polls", "friends", "messages"];
 const TAB_TEXT = {
-  polls:"Vote in polls, add friends who love the same anime, and chat with them.",
-  friends:"Your friends and the requests waiting for you.",
-  messages:"Chat with your anime friends."
+  polls: "Vote in polls, add friends who love the same anime, and chat with them.",
+  friends: "Your friends and the requests waiting for you.",
+  messages: "Chat with your anime friends."
 };
-function showTab(name){
-  TABS.forEach(t=>{
-    $("tab-"+t).setAttribute("aria-selected", t===name);
-    $("panel-"+t).hidden = t!==name;
+
+function showTab(name) {
+  TABS.forEach(t => {
+    $("tab-" + t).setAttribute("aria-selected", t === name);
+    $("panel-" + t).hidden = t !== name;
   });
   $("pageSub").textContent = TAB_TEXT[name];
-  $("statsPolls").hidden = name!=="polls";
-  $("statsFriends").hidden = name!=="friends";
+  $("statsPolls").hidden = name !== "polls";
+  $("statsFriends").hidden = name !== "friends";
 }
-TABS.forEach(t=>{ $("tab-"+t).onclick = ()=>showTab(t); });
+TABS.forEach(t => { $("tab-" + t).onclick = () => showTab(t); });
 
-function renderStats(){
-  const votes = db.polls.reduce((n,p)=>n+Object.keys(p.votes).length, 0);
-  $("stPolls").textContent = fmt(db.polls.length);
+function renderStats() {
+  const votes = polls.reduce((n, p) => n + (p.totalVotes || 0), 0);
+  $("stPolls").textContent = fmt(polls.length);
   $("stVotes").textContent = fmt(votes);
-  $("stMembers").textContent = fmt(Object.keys(db.users).length);
-  $("stFriends").textContent = me ? friendsOf(me).length : 0;
-  $("stRequests").textContent = me ? db.requests.filter(r=>r.to===me).length : 0;
+  $("stMembers").textContent = fmt(me ? people.length + 1 : people.length);
+  $("stFriends").textContent = me ? friendsList.length : 0;
+  $("stRequests").textContent = me ? incomingReqs.length : 0;
 }
 
-/* ===== 4. LOGIN / SIGN UP ===== */
-function setMode(s){
+/* ===== 3. LOGIN / SIGN UP + PASSWORD EYE ===== */
+function resetPasswordEye() {
+  if ($("authPass")) {
+    $("authPass").type = "password";
+  }
+  if ($("togglePass")) {
+    $("togglePass").setAttribute("aria-pressed", "false");
+    $("togglePass").setAttribute("aria-label", "Show password");
+  }
+}
+
+function setMode(s) {
   signup = s;
   $("goLogin").setAttribute("aria-pressed", !s);
   $("goSignup").setAttribute("aria-pressed", s);
-  $("emailRow").hidden = !s;
+  $("usernameRow").hidden = !s;
   $("dpRow").hidden = !s;
-  $("authEmail").required = s;
+  $("authUser").required = s;
+  $("authEmail").required = true;
   $("authSubmit").textContent = s ? "Create account" : "Log in";
   $("authPass").autocomplete = s ? "new-password" : "current-password";
   $("authNote").textContent = "";
+  resetPasswordEye();
 }
-function openAuth(s){ $("authForm").reset(); setMode(!!s); $("authDlg").showModal(); }
-function needLogin(){ if(me) return false; openAuth(false); return true; }
 
-$("goLogin").onclick = ()=>setMode(false);
-$("goSignup").onclick = ()=>setMode(true);
-$("authCancel").onclick = ()=>$("authDlg").close();
-$("authBtn").onclick = ()=>{
-  if(me){
-    me = null; chatWith = null; mineOnly = false;
-    sessionStorage.removeItem(ME_KEY); renderAll();
-  }else openAuth(false);
+function openAuth(s) {
+  $("authForm").reset();
+  setMode(!!s);
+  $("authDlg").showModal();
+}
+window.openLogin = () => openAuth(false);
+
+if ($("togglePass") && $("authPass")) {
+  $("togglePass").onclick = () => {
+    const show = $("authPass").type === "password";
+    $("authPass").type = show ? "text" : "password";
+    $("togglePass").setAttribute("aria-pressed", String(show));
+    $("togglePass").setAttribute("aria-label", show ? "Hide password" : "Show password");
+  };
+}
+
+function needLogin() {
+  if (me) return false;
+  openAuth(false);
+  return true;
+}
+
+function clearAuthStorage() {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  } catch (e) {}
+  me = null;
+  people = [];
+  incomingReqs = [];
+  sentReqs = [];
+  friendsList = [];
+  messagesByFriend = {};
+  chatWith = null;
+  mineOnly = false;
+}
+
+$("goLogin").onclick = () => setMode(false);
+$("goSignup").onclick = () => setMode(true);
+$("authCancel").onclick = () => {
+  resetPasswordEye();
+  $("authDlg").close();
 };
-$("authForm").onsubmit = async e=>{
-  e.preventDefault();
-  const note = $("authNote"), raw = $("authUser").value.trim(), k = uk(raw), pass = $("authPass").value;
-  if(!/^[a-zA-Z0-9_]{3,20}$/.test(raw)){ note.textContent = "Username: 3 to 20 letters, numbers or underscore."; return; }
-  const h = await hash(k+":"+pass);
-  if(signup){
-    if(k==="anemria" || db.users[k]){ note.textContent = "This username is already taken."; return; }
-    const dp = await fileToDp($("authDp").files[0]);
-    db.users[k] = {name:raw, email:$("authEmail").value.trim(), hash:h, dp};
-    save();
-  }else{
-    if(!db.users[k] || db.users[k].hash!==h){ note.textContent = "Wrong username or password."; return; }
+
+$("authBtn").onclick = async () => {
+  if (me) {
+    clearAuthStorage();
+    if (window.updateHeaderAuth) window.updateHeaderAuth();
+    await refreshFromBackend();
+  } else {
+    openAuth(false);
   }
-  me = k; sessionStorage.setItem(ME_KEY, k);
-  $("authDlg").close(); renderAll(); applyPending();
 };
+
+$("authForm").onsubmit = async e => {
+  e.preventDefault();
+  const note = $("authNote");
+  note.textContent = "";
+
+  const email = $("authEmail").value.trim().toLowerCase();
+  const password = $("authPass").value;
+  const username = $("authUser").value.trim();
+
+  if (signup && !/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+    note.textContent = "Username: 3 to 20 letters, numbers or underscore.";
+    return;
+  }
+
+  try {
+    let data;
+    if (signup) {
+      data = await apiRequest("/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ username, email, password })
+      });
+      const dp = await fileToDp($("authDp").files[0]);
+      localStorage.setItem(TOKEN_KEY, data.token);
+      if (dp) {
+        const updated = await apiRequest("/profile/me", {
+          method: "PUT",
+          body: JSON.stringify({ profilePicture: dp })
+        });
+        data.user = updated.user;
+      }
+    } else {
+      data = await apiRequest("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ email, password })
+      });
+      localStorage.setItem(TOKEN_KEY, data.token);
+    }
+
+    const userObj = {
+      id: data.user.id || data.user._id,
+      username: data.user.username,
+      email: data.user.email,
+      profilePicture: data.user.profilePicture || "",
+      bio: data.user.bio || ""
+    };
+    me = userObj;
+    localStorage.setItem(USER_KEY, JSON.stringify(userObj));
+    joinSocketRoom();
+
+    if (window.updateHeaderAuth) window.updateHeaderAuth();
+    resetPasswordEye();
+    $("authDlg").close();
+    await refreshFromBackend();
+    applyPending();
+  } catch (err) {
+    note.textContent = err.message || "Authentication failed.";
+  }
+};
+
+/* ===== 4. BACKEND DATA LOADERS ===== */
+function normalizePoll(raw) {
+  const uid = myId();
+  const votesByUser = {};
+  const optionCounts = [];
+  let totalVotes = 0;
+
+  (raw.options || []).forEach((opt, idx) => {
+    const vList = Array.isArray(opt.votes) ? opt.votes : [];
+    optionCounts.push(vList.length);
+    totalVotes += vList.length;
+    vList.forEach(voter => {
+      const voterId = typeof voter === "object" ? String(voter._id || voter.id) : String(voter);
+      if (uid && voterId === uid) {
+        votesByUser[uid] = idx;
+      }
+    });
+  });
+
+  const authorObj = raw.author && typeof raw.author === "object" ? raw.author : null;
+  return {
+    id: String(raw._id),
+    isSeed: false,
+    type: raw.type || "Shonen",
+    q: raw.question,
+    opts: (raw.options || []).map(o => o.text),
+    optionCounts,
+    votesByUser,
+    totalVotes,
+    ownerId: authorObj ? String(authorObj._id) : String(raw.author || ""),
+    byName: authorObj ? authorObj.username : "Member",
+    byDp: authorObj ? (authorObj.profilePicture || "") : "",
+    at: raw.createdAt ? new Date(raw.createdAt).getTime() : Date.now()
+  };
+}
+
+async function loadPollsFromBackend() {
+  try {
+    const res = await apiRequest("/polls");
+    const list = Array.isArray(res.polls) ? res.polls : [];
+    polls = list.length > 0 ? list.map(normalizePoll) : seedPolls();
+  } catch (e) {
+    polls = seedPolls();
+  }
+}
+
+async function loadSocialFromBackend() {
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (!token) {
+    me = null;
+    return;
+  }
+
+  try {
+    const profRes = await apiRequest("/profile/me");
+    const u = profRes.user;
+    me = {
+      id: u._id,
+      username: u.username,
+      email: u.email,
+      profilePicture: u.profilePicture || "",
+      bio: u.bio || ""
+    };
+    localStorage.setItem(USER_KEY, JSON.stringify(me));
+    joinSocketRoom();
+    if (window.updateHeaderAuth) window.updateHeaderAuth();
+
+    const [discRes, incRes, sentRes, frRes] = await Promise.all([
+      apiRequest("/friends/discover"),
+      apiRequest("/friends/requests/incoming"),
+      apiRequest("/friends/requests/sent"),
+      apiRequest("/friends")
+    ]);
+
+    people = discRes.users || [];
+    incomingReqs = incRes.requests || [];
+    sentReqs = sentRes.requests || [];
+    friendsList = frRes.friends || [];
+  } catch (e) {
+    clearAuthStorage();
+    if (window.updateHeaderAuth) window.updateHeaderAuth();
+  }
+}
+
+async function loadMessagesForFriend(friendId) {
+  if (!me || !friendId) return;
+  try {
+    const res = await apiRequest(`/messages/${friendId}`);
+    messagesByFriend[String(friendId)] = res.messages || [];
+    await apiRequest(`/messages/${friendId}/read`, { method: "PUT" }).catch(() => {});
+  } catch (e) {
+    messagesByFriend[String(friendId)] = [];
+  }
+}
+
+async function refreshFromBackend() {
+  await loadPollsFromBackend();
+  await loadSocialFromBackend();
+  if (chatWith && !isFriendId(chatWith)) {
+    chatWith = null;
+  }
+  if (chatWith) {
+    await loadMessagesForFriend(chatWith);
+  }
+  renderAll();
+}
 
 /* ===== 5. POLLS ===== */
-const ownerName = p => (p.owner && db.users[p.owner]) ? db.users[p.owner].name : (p.byName || "Anemria");
-/* the option I voted for in a poll (used as the "talk about" topic of a friend request) */
-const votedAnime = p => (me && p.votes[me]!==undefined) ? p.opts[p.votes[me]] : "";
+const votedAnime = p => {
+  const uid = myId();
+  if (!uid || p.votesByUser[uid] === undefined) return "";
+  return p.opts[p.votesByUser[uid]] || "";
+};
 
-/* Sets up the "Add friend" button of one poll card. */
-function pollFriendBtn(p, btn){
-  const o = p.owner;
-  if(!o || !db.users[o] || o===me){ btn.hidden = true; return; }   // site polls and my own polls: no button
+function pollFriendBtn(p, btn) {
+  const o = p.ownerId;
+  if (!o || p.isSeed || String(o) === String(myId())) {
+    btn.hidden = true;
+    return;
+  }
   btn.hidden = false;
-  if(me && isFriend(me,o)){ btn.textContent = "Friends"; btn.classList.add("is-friend"); btn.disabled = true; }
-  else if(me && sentTo(o)){
-    btn.textContent = "Pending"; btn.classList.add("pending"); btn.title = "Click to cancel";
-    btn.onclick = ()=>{ if(confirm("Cancel your request to "+nameOf(o)+"?")) cancelReq(o); };
-  }else if(me && gotFrom(o)){ btn.textContent = "Accept"; btn.onclick = ()=>acceptReq(o); }
-  else btn.onclick = ()=>{ if(!needLogin()) sendReq(o, votedAnime(p)); };
+  btn.disabled = false;
+  btn.classList.remove("is-friend", "pending");
+
+  const sent = findSentReq(o);
+  const inc = findIncomingReq(o);
+
+  if (me && isFriendId(o)) {
+    btn.textContent = "Friends";
+    btn.classList.add("is-friend");
+    btn.disabled = true;
+  } else if (me && sent) {
+    btn.textContent = "Pending";
+    btn.classList.add("pending");
+    btn.title = "Click to cancel";
+    btn.onclick = () => {
+      if (confirm("Cancel your request to " + p.byName + "?")) cancelReqById(sent._id);
+    };
+  } else if (me && inc) {
+    btn.textContent = "Accept";
+    btn.onclick = () => acceptReqById(inc._id);
+  } else {
+    btn.onclick = () => {
+      if (!needLogin()) sendReq(o, votedAnime(p));
+    };
+  }
 }
 
-function renderPolls(){
-  const list = $("pollList"); list.innerHTML = "";
+function renderPolls() {
+  const list = $("pollList");
+  list.innerHTML = "";
   const q = $("pollSearch").value.trim().toLowerCase();
-  const polls = db.polls.filter(p=>
-    (typeFilter==="All" || p.type===typeFilter) &&
-    (!mineOnly || (me && p.owner===me)) &&
-    (!q || ownerName(p).toLowerCase().includes(q))
+  const uid = myId();
+
+  const filtered = polls.filter(p =>
+    (typeFilter === "All" || p.type === typeFilter) &&
+    (!mineOnly || (uid && String(p.ownerId) === uid)) &&
+    (!q || (p.byName || "").toLowerCase().includes(q))
   );
-  polls.forEach(p=>{
+
+  filtered.forEach(p => {
     const el = tpl("tplPoll");
-    el.dataset.id = p.id;   // so the home page can link to this exact poll
+    el.dataset.id = p.id;
     el.querySelector(".tag").textContent = p.type;
     el.querySelector(".q").textContent = p.q;
-    el.querySelector(".by").textContent = ownerName(p);
+    el.querySelector(".by").textContent = p.byName || "Anemria";
     el.querySelector(".date").textContent = new Date(p.at).toLocaleDateString("en-US");
-    if(p.owner && db.users[p.owner]) userAv(el.querySelector(".poll-head .av"), p.owner);
-    else fillAv(el.querySelector(".poll-head .av"), ownerName(p), null);
+    fillAv(el.querySelector(".poll-head .av"), p.byName || "Anemria", p.byDp || "");
 
     const del = el.querySelector(".del");
-    if(me && p.owner===me){
+    if (uid && !p.isSeed && String(p.ownerId) === uid) {
       del.hidden = false;
-      del.onclick = ()=>{
-        if(!confirm("Delete this poll?")) return;
-        db.polls = db.polls.filter(x=>x.id!==p.id); save(); renderPolls();
+      del.onclick = async () => {
+        if (!confirm("Delete this poll?")) return;
+        try {
+          await apiRequest(`/polls/${p.id}`, { method: "DELETE" });
+          await refreshFromBackend();
+        } catch (err) {
+          alert(err.message);
+        }
       };
     }
+
     pollFriendBtn(p, el.querySelector(".add-friend"));
 
-    const counts = p.opts.map((_,i)=>Object.values(p.votes).filter(v=>v===i).length);
-    const total = counts.reduce((a,b)=>a+b,0);
-    p.opts.forEach((o,i)=>{
-      const li = tpl("tplPollOption"), b = li.querySelector(".opt");
-      const pct = total ? Math.round(counts[i]/total*100) : 0;
-      b.style.setProperty("--pct", pct+"%");
+    const total = p.totalVotes || 0;
+    const myChoice = uid ? p.votesByUser[uid] : undefined;
+
+    p.opts.forEach((o, i) => {
+      const li = tpl("tplPollOption");
+      const b = li.querySelector(".opt");
+      const count = (p.optionCounts && p.optionCounts[i]) || 0;
+      const pct = total ? Math.round((count / total) * 100) : 0;
+      b.style.setProperty("--pct", pct + "%");
       li.querySelector(".label").textContent = o;
-      li.querySelector(".pct").textContent = pct+"%";
-      if(me && p.votes[me]===i) b.classList.add("mine");
-      b.onclick = ()=>vote(p.id, i);
+      li.querySelector(".pct").textContent = pct + "%";
+      if (myChoice === i) b.classList.add("mine");
+      b.onclick = () => vote(p, i);
       el.querySelector(".opts").appendChild(li);
     });
-    el.querySelector(".total").textContent = total+(total===1?" vote":" votes");
+
+    el.querySelector(".total").textContent = total + (total === 1 ? " vote" : " votes");
     list.appendChild(el);
   });
-  $("pollEmpty").hidden = polls.length>0;
+
+  $("pollEmpty").hidden = filtered.length > 0;
   renderStats();
 }
-function vote(id, i){
-  if(needLogin()) return;
-  const p = db.polls.find(x=>x.id===id); if(!p) return;
-  if(p.votes[me]===i) delete p.votes[me];          // tap your vote again to take it back
-  else p.votes[me] = i;
-  save(); renderPolls();
-}
-function setChips(){
-  document.querySelectorAll("#pollTypes .chip").forEach(c=>c.setAttribute("aria-pressed", c.dataset.type===typeFilter));
-}
-$("pollTypes").onclick = e=>{
-  const b = e.target.closest(".chip"); if(!b) return;
-  typeFilter = b.dataset.type; setChips(); renderPolls();
-};
-$("myPolls").onclick = ()=>{
-  if(needLogin()) return;
-  mineOnly = !mineOnly; renderPolls(); renderAuth();
-};
-let pollTimer; $("pollSearch").oninput = ()=>{ clearTimeout(pollTimer); pollTimer = setTimeout(renderPolls, 150); };
 
-/* poll composer: open / close the form */
-function setComposer(open){
-  $("pollForm").hidden = !open;
-  if(open) $("pollQ").focus({preventScroll:true});
+async function vote(p, optionIndex) {
+  if (needLogin()) return;
+  if (p.isSeed) {
+    alert("Create a real poll or vote on community polls saved in MongoDB.");
+    return;
+  }
+  try {
+    await apiRequest(`/polls/${p.id}/vote`, {
+      method: "POST",
+      body: JSON.stringify({ optionIndex })
+    });
+    await loadPollsFromBackend();
+    renderPolls();
+  } catch (err) {
+    alert(err.message);
+  }
 }
-const toggleComposer = ()=>setComposer($("pollForm").hidden);
+
+function setChips() {
+  document.querySelectorAll("#pollTypes .chip").forEach(c =>
+    c.setAttribute("aria-pressed", c.dataset.type === typeFilter)
+  );
+}
+
+$("pollTypes").onclick = e => {
+  const b = e.target.closest(".chip");
+  if (!b) return;
+  typeFilter = b.dataset.type;
+  setChips();
+  renderPolls();
+};
+
+$("myPolls").onclick = () => {
+  if (needLogin()) return;
+  mineOnly = !mineOnly;
+  renderPolls();
+  renderAuth();
+};
+
+let pollTimer;
+$("pollSearch").oninput = () => {
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(renderPolls, 150);
+};
+
+function setComposer(open) {
+  $("pollForm").hidden = !open;
+  if (open) $("pollQ").focus({ preventScroll: true });
+}
+const toggleComposer = () => setComposer($("pollForm").hidden);
 $("createToggle").onclick = toggleComposer;
 $("composerText").onclick = toggleComposer;
 
-$("addOption").onclick = ()=>{
+$("addOption").onclick = () => {
   const box = $("pollOptions"), n = box.querySelectorAll("input").length;
-  if(n>=5) return;
+  if (n >= 5) return;
   const i = document.createElement("input");
-  i.type = "text"; i.maxLength = 50; i.placeholder = "Option "+(n+1);
-  box.appendChild(i); i.focus();
+  i.type = "text";
+  i.maxLength = 50;
+  i.placeholder = "Option " + (n + 1);
+  box.appendChild(i);
+  i.focus();
 };
-$("pollForm").onsubmit = e=>{
+
+$("pollForm").onsubmit = async e => {
   e.preventDefault();
-  if(needLogin()) return;
-  const opts = [...$("pollOptions").querySelectorAll("input")].map(i=>i.value.trim()).filter(Boolean);
-  if(opts.length<2 || new Set(opts.map(o=>o.toLowerCase())).size!==opts.length){
-    alert("Add at least 2 different options."); return;
+  if (needLogin()) return;
+
+  const opts = [...$("pollOptions").querySelectorAll("input")].map(i => i.value.trim()).filter(Boolean);
+  if (opts.length < 2 || new Set(opts.map(o => o.toLowerCase())).size !== opts.length) {
+    alert("Add at least 2 different options.");
+    return;
   }
-  db.polls.unshift({id:"p"+Date.now(), type:$("pollType").value, q:$("pollQ").value.trim(), opts, votes:{}, owner:me, byName:nameOf(me), at:Date.now()});
-  save();
-  $("pollForm").reset();
-  $("pollOptions").querySelectorAll("input").forEach((inp,i)=>{ if(i>1) inp.remove(); });
-  setComposer(false);
-  typeFilter = "All"; mineOnly = false; $("pollSearch").value = ""; setChips(); renderPolls(); renderAuth();
+
+  try {
+    await apiRequest("/polls", {
+      method: "POST",
+      body: JSON.stringify({
+        question: $("pollQ").value.trim(),
+        type: $("pollType").value,
+        options: opts
+      })
+    });
+    $("pollForm").reset();
+    $("pollOptions").querySelectorAll("input").forEach((inp, i) => { if (i > 1) inp.remove(); });
+    setComposer(false);
+    typeFilter = "All";
+    mineOnly = false;
+    $("pollSearch").value = "";
+    setChips();
+    await loadPollsFromBackend();
+    renderPolls();
+    renderAuth();
+  } catch (err) {
+    alert(err.message);
+  }
 };
 
 /* ===== 6. FRIENDS ===== */
-function sendReq(k, anime){
-  if(!me || !db.users[k] || k===me || isFriend(me,k) || sentTo(k) || gotFrom(k)) return;
-  db.requests.push({from:me, to:k, anime:anime||""}); save(); renderAll();
-}
-function applyPending(){
-  const raw = sessionStorage.getItem("anemria_pending");
-  if(!raw || !me) return;
-  sessionStorage.removeItem("anemria_pending");
-  try{ const p = JSON.parse(raw); sendReq(p.to, p.anime); showTab("friends"); }catch(e){}
-}
-function cancelReq(k){
-  db.requests = db.requests.filter(r=>!(r.from===me && r.to===k)); save(); renderAll();
-}
-function acceptReq(k){
-  const req = db.requests.find(r=>r.from===k && r.to===me);
-  db.requests = db.requests.filter(r=>!((r.from===k&&r.to===me)||(r.from===me&&r.to===k)));
-  if(!isFriend(me,k)){
-    db.friends.push(pairKey(me,k));
-    if(req && req.anime) db.links[pairKey(me,k)] = req.anime;   // remember what they connected over
+async function sendReq(targetUserId, anime) {
+  if (!me || !targetUserId || String(targetUserId) === String(myId())) return;
+  try {
+    await apiRequest(`/friends/request/${targetUserId}`, {
+      method: "POST",
+      body: JSON.stringify({ anime: anime || "" })
+    });
+    if (socket) {
+      socket.emit("friend_request_sent", {
+        receiverId: String(targetUserId),
+        senderId: String(myId()),
+        senderName: me.username,
+        anime: anime || ""
+      });
+    }
+    await loadSocialFromBackend();
+    renderAll();
+    showAnemriaToast(
+      "Friend request sent",
+      anime ? `Anime topic: ${anime}` : "Saved in Friends tab."
+    );
+  } catch (err) {
+    alert(err.message);
   }
-  save(); renderAll();
-}
-function rejectReq(k){
-  db.requests = db.requests.filter(r=>!(r.from===k && r.to===me)); save(); renderAll();
 }
 
-function personCard(k){
+function applyPending() {
+  const raw = sessionStorage.getItem("anemria_pending");
+  if (!raw || !me) return;
+  sessionStorage.removeItem("anemria_pending");
+  try {
+    const p = JSON.parse(raw);
+    sendReq(p.to, p.anime);
+    showTab("friends");
+  } catch (e) {}
+}
+
+async function cancelReqById(requestId) {
+  try {
+    await apiRequest(`/friends/cancel/${requestId}`, { method: "DELETE" });
+    await loadSocialFromBackend();
+    renderAll();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function acceptReqById(requestId) {
+  try {
+    await apiRequest(`/friends/accept/${requestId}`, { method: "PUT" });
+    await loadSocialFromBackend();
+    renderAll();
+    showAnemriaToast(
+      "Request accepted",
+      "Added to your friends. Open Friends tab to message."
+    );
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function rejectReqById(requestId) {
+  try {
+    await apiRequest(`/friends/reject/${requestId}`, { method: "PUT" });
+    await loadSocialFromBackend();
+    renderAll();
+    showAnemriaToast("Request rejected", "Friend request declined.");
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+function personCard(u) {
   const el = tpl("tplPerson"), b = el.querySelector(".act");
-  userAv(el.querySelector(".av"), k);
-  el.querySelector(".nm").textContent = nameOf(k);
-  if(isFriend(me,k)){ b.textContent = "Friends"; b.classList.add("is-friend"); b.disabled = true; }
-  else if(sentTo(k)){
-    b.textContent = "Pending"; b.classList.add("pending"); b.title = "Click to cancel";
-    b.onclick = ()=>{ if(confirm("Cancel your request to "+nameOf(k)+"?")) cancelReq(k); };
-  }else if(gotFrom(k)){ b.textContent = "Accept request"; b.onclick = ()=>acceptReq(k); }
-  else{ b.textContent = "Send request"; b.onclick = ()=>sendReq(k); }
+  fillAv(el.querySelector(".av"), u.username, u.profilePicture || "");
+  el.querySelector(".nm").textContent = u.username;
+
+  const sent = findSentReq(u._id);
+  const inc = findIncomingReq(u._id);
+
+  if (isFriendId(u._id)) {
+    b.textContent = "Friends";
+    b.classList.add("is-friend");
+    b.disabled = true;
+  } else if (sent) {
+    b.textContent = "Pending";
+    b.classList.add("pending");
+    b.title = "Click to cancel";
+    b.onclick = () => {
+      if (confirm("Cancel your request to " + u.username + "?")) cancelReqById(sent._id);
+    };
+  } else if (inc) {
+    b.textContent = "Accept request";
+    b.onclick = () => acceptReqById(inc._id);
+  } else {
+    b.textContent = "Send request";
+    b.onclick = () => sendReq(u._id);
+  }
   return el;
 }
-function renderFriends(){
-  /* my profile */
+
+function renderFriends() {
   $("meCard").hidden = !me;
-  if(me){
-    userAv($("myAv"), me);
-    $("myName").textContent = nameOf(me);
-    $("dpRemove").hidden = !db.users[me].dp;
+  if (me) {
+    fillAv($("myAv"), me.username, me.profilePicture || "");
+    $("myName").textContent = me.username;
+    $("dpRemove").hidden = !me.profilePicture;
   }
 
-  /* requests for me */
-  const incomingReqs = me ? db.requests.filter(r=>r.to===me) : [];
-  const ul = $("incomingList"); ul.innerHTML = "";
-  incomingReqs.forEach(r=>{
-    const k = r.from, el = tpl("tplIncoming");
-    userAv(el.querySelector(".av"), k);
-    el.querySelector(".nm").textContent = nameOf(k);
+  const ul = $("incomingList");
+  ul.innerHTML = "";
+  incomingReqs.forEach(r => {
+    const sender = r.sender || {};
+    const el = tpl("tplIncoming");
+    fillAv(el.querySelector(".av"), sender.username || "User", sender.profilePicture || "");
+    el.querySelector(".nm").textContent = sender.username || "User";
     el.querySelector(".why").textContent = r.anime ? "Wants to talk about " + r.anime : "Sent you a request";
-    el.querySelector(".accept").onclick = ()=>acceptReq(k);
-    el.querySelector(".reject").onclick = ()=>rejectReq(k);
+    el.querySelector(".accept").onclick = () => acceptReqById(r._id);
+    el.querySelector(".reject").onclick = () => rejectReqById(r._id);
     ul.appendChild(el);
   });
   $("inCount").textContent = incomingReqs.length;
-  $("inEmpty").hidden = incomingReqs.length>0;
+  $("inEmpty").hidden = incomingReqs.length > 0;
   $("reqBadge").textContent = incomingReqs.length;
-  $("reqBadge").hidden = incomingReqs.length===0;
+  $("reqBadge").hidden = incomingReqs.length === 0;
 
-  /* my friends */
-  const fl = $("friendsList"); fl.innerHTML = "";
-  const myFriends = me ? friendsOf(me) : [];
-  myFriends.forEach(k=>{
+  const fl = $("friendsList");
+  fl.innerHTML = "";
+  friendsList.forEach(f => {
     const el = tpl("tplFriend");
-    userAv(el.querySelector(".av"), k);
-    el.querySelector(".nm").textContent = nameOf(k);
-    el.querySelector(".why").textContent = linkOf(k) ? "Connected over " + linkOf(k) : "Friends";
-    el.querySelector(".chat").onclick = ()=>{ showTab("messages"); openChat(k); };
+    fillAv(el.querySelector(".av"), f.username, f.profilePicture || "");
+    el.querySelector(".nm").textContent = f.username;
+    el.querySelector(".why").textContent = f.connectedAnime ? "Connected over " + f.connectedAnime : "Friends";
+    el.querySelector(".chat").onclick = () => {
+      showTab("messages");
+      openChat(f._id);
+    };
     fl.appendChild(el);
   });
-  $("frCount").textContent = myFriends.length;
-  $("frEmpty").hidden = myFriends.length>0;
+  $("frCount").textContent = friendsList.length;
+  $("frEmpty").hidden = friendsList.length > 0;
 
-  /* everyone else */
-  const grid = $("peopleGrid"); grid.innerHTML = "";
-  const others = me ? Object.keys(db.users).filter(k=>k!==me) : [];
+  const grid = $("peopleGrid");
+  grid.innerHTML = "";
   const q = $("peopleSearch").value.trim().toLowerCase();
-  const shown = others.filter(k=>nameOf(k).toLowerCase().includes(q))
-                      .sort((a,b)=>nameOf(a).localeCompare(nameOf(b)));
-  shown.forEach(k=>grid.appendChild(personCard(k)));
-  $("peopleCount").textContent = others.length;
-  $("peopleEmpty").hidden = shown.length>0;
-  $("peopleEmpty").textContent = !me ? "Log in to see the people here."
-    : others.length ? "No one found with this username."
+  const shown = people
+    .filter(u => (u.username || "").toLowerCase().includes(q))
+    .sort((a, b) => (a.username || "").localeCompare(b.username || ""));
+
+  shown.forEach(u => grid.appendChild(personCard(u)));
+  $("peopleCount").textContent = people.length;
+  $("peopleEmpty").hidden = shown.length > 0;
+  $("peopleEmpty").textContent = !me
+    ? "Log in to see the people here."
+    : people.length ? "No one found with this username."
     : "No other accounts yet. Ask a friend to sign up.";
 }
+
 $("peopleSearch").oninput = renderFriends;
-$("dpBtn").onclick = ()=>$("dpInput").click();
-$("dpInput").onchange = async ()=>{
+
+$("dpBtn").onclick = () => $("dpInput").click();
+$("dpInput").onchange = async () => {
   const dp = await fileToDp($("dpInput").files[0]);
   $("dpInput").value = "";
-  if(!me || !dp) return;
-  db.users[me].dp = dp; save(); renderAll();
-};
-$("dpRemove").onclick = ()=>{
-  if(!me) return;
-  delete db.users[me].dp; save(); renderAll();
+  if (!me || !dp) return;
+  try {
+    const res = await apiRequest("/profile/me", {
+      method: "PUT",
+      body: JSON.stringify({ profilePicture: dp })
+    });
+    me.profilePicture = res.user.profilePicture || "";
+    localStorage.setItem(USER_KEY, JSON.stringify(me));
+    if (window.updateHeaderAuth) window.updateHeaderAuth();
+    await loadPollsFromBackend();
+    renderAll();
+  } catch (err) {
+    alert(err.message);
+  }
 };
 
-/* ===== 7. MESSAGES ===== */
-function renderChats(){
-  const ul = $("chatList"); ul.innerHTML = "";
-  const friends = me ? friendsOf(me) : [];
-  friends.forEach(k=>{
+$("dpRemove").onclick = async () => {
+  if (!me) return;
+  try {
+    const res = await apiRequest("/profile/me", {
+      method: "PUT",
+      body: JSON.stringify({ profilePicture: "" })
+    });
+    me.profilePicture = res.user.profilePicture || "";
+    localStorage.setItem(USER_KEY, JSON.stringify(me));
+    if (window.updateHeaderAuth) window.updateHeaderAuth();
+    await loadPollsFromBackend();
+    renderAll();
+  } catch (err) {
+    alert(err.message);
+  }
+};
+
+/* ===== 7. MESSAGES (REST + REAL-TIME SOCKET.IO) ===== */
+function renderChats() {
+  const ul = $("chatList");
+  ul.innerHTML = "";
+  friendsList.forEach(f => {
+    const fid = String(f._id);
     const el = tpl("tplChat"), b = el.querySelector(".chat-item");
-    const msgs = db.chats[pairKey(me,k)] || [], last = msgs[msgs.length-1];
-    userAv(el.querySelector(".av"), k);
-    el.querySelector(".nm").textContent = nameOf(k);
-    el.querySelector(".last").textContent = last ? (last.f===me ? "You: " : "") + last.t : "Say hi!";
-    if(k===chatWith) b.classList.add("active");
-    b.onclick = ()=>openChat(k);
+    const msgs = messagesByFriend[fid] || [];
+    const last = msgs[msgs.length - 1];
+    fillAv(el.querySelector(".av"), f.username, f.profilePicture || "");
+    el.querySelector(".nm").textContent = f.username;
+    el.querySelector(".last").textContent = last
+      ? (String(last.sender) === String(myId()) ? "You: " : "") + last.text
+      : "Say hi!";
+    if (String(chatWith) === fid) b.classList.add("active");
+    b.onclick = () => openChat(fid);
     ul.appendChild(el);
   });
-  $("chatsEmpty").hidden = friends.length>0;
-  $("chatsEmpty").textContent = me ? "Accept a friend request to start messaging." : "Log in to message your friends.";
+
+  $("chatsEmpty").hidden = friendsList.length > 0;
+  $("chatsEmpty").textContent = me
+    ? "Accept a friend request to start messaging."
+    : "Log in to message your friends.";
 }
-function openChat(k){ chatWith = k; renderChats(); renderDM(); $("dmText").focus(); }
-function stamp(t){
-  const d = new Date(t), time = d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
-  return d.toDateString()===new Date().toDateString() ? time : d.toLocaleDateString([], {day:"numeric", month:"short"})+", "+time;
+
+async function openChat(friendId) {
+  chatWith = String(friendId);
+  await loadMessagesForFriend(chatWith);
+  renderChats();
+  renderDM();
+  if ($("dmText")) $("dmText").focus();
 }
-function renderDM(){
-  const box = $("dmMsgs"); box.innerHTML = "";
-  const ok = me && chatWith && isFriend(me, chatWith);
-  if(!ok){
+
+function stamp(t) {
+  const d = new Date(t), time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : d.toLocaleDateString([], { day: "numeric", month: "short" }) + ", " + time;
+}
+
+function renderDM() {
+  const box = $("dmMsgs");
+  box.innerHTML = "";
+  const friend = chatWith ? findFriendObj(chatWith) : null;
+
+  if (!me || !friend) {
     chatWith = null;
-    $("dmTop").hidden = true; $("dmForm").hidden = true;
-    HINT.hidden = false; box.appendChild(HINT);
+    $("dmTop").hidden = true;
+    $("dmForm").hidden = true;
+    HINT.hidden = false;
+    box.appendChild(HINT);
     return;
   }
+
   HINT.hidden = true;
-  $("dmTop").hidden = false; $("dmForm").hidden = false;
-  userAv($("dmAv"), chatWith);
-  $("dmName").textContent = nameOf(chatWith);
-  $("dmSub").textContent = linkOf(chatWith) ? "Talking about " + linkOf(chatWith) : "Friends";
-  const msgs = db.chats[pairKey(me, chatWith)] || [];
-  if(!msgs.length){
-    const p = document.createElement("p"); p.className = "empty"; p.textContent = "No messages yet. Say hi!";
+  $("dmTop").hidden = false;
+  $("dmForm").hidden = false;
+  fillAv($("dmAv"), friend.username, friend.profilePicture || "");
+  $("dmName").textContent = friend.username;
+  $("dmSub").textContent = friend.connectedAnime ? "Talking about " + friend.connectedAnime : "Friends";
+
+  const msgs = messagesByFriend[String(friend._id)] || [];
+  if (!msgs.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = "No messages yet. Say hi!";
     box.appendChild(p);
   }
-  msgs.forEach(m=>{
+
+  msgs.forEach(m => {
     const el = tpl("tplMsg");
-    if(m.f===me) el.classList.add("me");
-    el.querySelector(".txt").textContent = m.t;
-    el.querySelector(".time").textContent = stamp(m.at);
+    if (String(m.sender) === String(myId())) el.classList.add("me");
+    el.querySelector(".txt").textContent = m.text;
+    el.querySelector(".time").textContent = stamp(m.createdAt || Date.now());
     box.appendChild(el);
   });
   box.scrollTop = box.scrollHeight;
 }
-$("dmForm").onsubmit = e=>{
+
+$("dmForm").onsubmit = async e => {
   e.preventDefault();
   const t = $("dmText").value.trim();
-  if(!t || !me || !chatWith || !isFriend(me, chatWith)) return;
-  const k = pairKey(me, chatWith), arr = db.chats[k] = db.chats[k] || [];
-  arr.push({f:me, t, at:Date.now()});
-  if(arr.length>200) arr.splice(0, arr.length-200);       // keeps storage small
-  save(); $("dmText").value = ""; renderDM(); renderChats();
+  if (!t || !me || !chatWith || !isFriendId(chatWith)) return;
+
+  try {
+    const res = await apiRequest(`/messages/${chatWith}`, {
+      method: "POST",
+      body: JSON.stringify({ text: t })
+    });
+    const fid = String(chatWith);
+    messagesByFriend[fid] = messagesByFriend[fid] || [];
+    messagesByFriend[fid].push(res.data);
+
+    if (socket) {
+      socket.emit("private_message_sent", {
+        receiverId: fid,
+        message: res.data
+      });
+    }
+
+    $("dmText").value = "";
+    renderDM();
+    renderChats();
+  } catch (err) {
+    alert(err.message);
+  }
 };
-$("dmBack").onclick = ()=>{ chatWith = null; renderChats(); renderDM(); };
+
+$("dmBack").onclick = () => {
+  chatWith = null;
+  renderChats();
+  renderDM();
+};
 
 /* ===== 8. DRAW EVERYTHING ===== */
-function renderAuth(){
+function renderAuth() {
   $("authBtn").textContent = me ? "Log out" : "Log in";
   $("profileBox").hidden = !me;
-  if(me){ userAv($("hdAv"), me); $("hdName").textContent = nameOf(me); }
-  /* avatar in the poll composer: my picture when logged in, "You" otherwise */
-  if(me) userAv($("composerAv"), me); else $("composerAv").textContent = "You";
+  if (me) {
+    fillAv($("hdAv"), me.username, me.profilePicture || "");
+    $("hdName").textContent = me.username;
+  }
+  if (me) fillAv($("composerAv"), me.username, me.profilePicture || "");
+  else $("composerAv").textContent = "You";
   $("myPolls").setAttribute("aria-pressed", mineOnly);
 }
-function renderAll(){ renderAuth(); renderPolls(); renderFriends(); renderChats(); renderDM(); }
 
-/* A change made in another tab (another user) shows up here live. */
-window.addEventListener("storage", e=>{
-  if(e.key!==DB_KEY) return;
-  db = loadDB();
-  if(me && !db.users[me]) me = null;
-  renderAll();
-});
+function renderAll() {
+  renderAuth();
+  renderPolls();
+  renderFriends();
+  renderChats();
+  renderDM();
+}
 
-setChips();
-renderAll();
-
-/* ===== 9. OPENED FROM HOME PAGE (#create, #poll=ID, #login, #friends) ===== */
-function handleHash(){
+/* ===== 9. HASH LINKS (#create, #poll=ID, #login, #friends) ===== */
+function handleHash() {
   const h = location.hash.slice(1);
-  if(!h) return;
-  if(h === "login"){ if(!me) openAuth(false); return; }
-  if(h === "friends"){ showTab("friends"); return; }
+  if (!h) return;
+  if (h === "login") { if (!me) openAuth(false); return; }
+  if (h === "friends") { showTab("friends"); return; }
   showTab("polls");
 
-  if(h === "create"){
+  if (h === "create") {
     setComposer(true);
-    $("newPollBox").scrollIntoView({behavior:"smooth", block:"center"});
-  }else if(h.startsWith("poll=")){
+    $("newPollBox").scrollIntoView({ behavior: "smooth", block: "center" });
+  } else if (h.startsWith("poll=")) {
     const id = decodeURIComponent(h.slice(5));
-    const card = document.querySelector('.poll[data-id="'+id+'"]');
-    if(card){
-      card.scrollIntoView({behavior:"smooth", block:"center"});
+    const card = document.querySelector('.poll[data-id="' + id + '"]');
+    if (card) {
+      card.scrollIntoView({ behavior: "smooth", block: "center" });
       card.classList.add("highlight");
-      setTimeout(()=>card.classList.remove("highlight"), 2500);
+      setTimeout(() => card.classList.remove("highlight"), 2500);
     }
   }
 }
-$("profileBox").onclick = ()=>showTab("friends");
-handleHash();
+
+$("profileBox").onclick = () => showTab("friends");
+setChips();
+refreshFromBackend().then(handleHash);
 window.addEventListener("hashchange", handleHash);

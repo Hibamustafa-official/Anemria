@@ -1,26 +1,20 @@
-
 const mongoose = require("mongoose");
 
 const User = require("../models/User");
 const FriendRequest = require("../models/FriendRequest");
 const Friendship = require("../models/Friendship");
 
-// Keep friendship IDs in a consistent order
 const getSortedIds = (id1, id2) => {
   return [id1, id2].sort((a, b) =>
     a.toString().localeCompare(b.toString())
   );
 };
 
-// Check valid MongoDB ID
 const isValidId = (id) => {
   return mongoose.Types.ObjectId.isValid(id);
 };
 
-// =====================================
 // 1. DISCOVER USERS
-// =====================================
-
 const discoverUsers = async (req, res) => {
   try {
     const users = await User.find({
@@ -34,7 +28,6 @@ const discoverUsers = async (req, res) => {
     });
   } catch (error) {
     console.error("Discover users error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to fetch users"
@@ -42,10 +35,7 @@ const discoverUsers = async (req, res) => {
   }
 };
 
-// =====================================
 // 2. SEND FRIEND REQUEST
-// =====================================
-
 const sendFriendRequest = async (req, res) => {
   try {
     const senderId = req.userId;
@@ -67,7 +57,6 @@ const sendFriendRequest = async (req, res) => {
     }
 
     const receiver = await User.findById(receiverId);
-
     if (!receiver) {
       return res.status(404).json({
         success: false,
@@ -75,10 +64,7 @@ const sendFriendRequest = async (req, res) => {
       });
     }
 
-    const [userA, userB] = getSortedIds(
-      senderId,
-      receiverId
-    );
+    const [userA, userB] = getSortedIds(senderId, receiverId);
 
     const existingFriendship = await Friendship.findOne({
       userA,
@@ -92,7 +78,6 @@ const sendFriendRequest = async (req, res) => {
       });
     }
 
-    // Check reverse pending request
     const reverseRequest = await FriendRequest.findOne({
       sender: receiverId,
       receiver: senderId,
@@ -128,10 +113,8 @@ const sendFriendRequest = async (req, res) => {
         });
       }
 
-      // Re-send a previously rejected request
       existingRequest.status = "pending";
       existingRequest.anime = anime;
-
       request = await existingRequest.save();
     } else {
       request = await FriendRequest.create({
@@ -149,7 +132,6 @@ const sendFriendRequest = async (req, res) => {
     });
   } catch (error) {
     console.error("Send request error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to send friend request"
@@ -157,10 +139,7 @@ const sendFriendRequest = async (req, res) => {
   }
 };
 
-// =====================================
 // 3. INCOMING REQUESTS
-// =====================================
-
 const getIncomingRequests = async (req, res) => {
   try {
     const requests = await FriendRequest.find({
@@ -177,7 +156,6 @@ const getIncomingRequests = async (req, res) => {
     });
   } catch (error) {
     console.error("Incoming requests error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to fetch incoming requests"
@@ -185,10 +163,7 @@ const getIncomingRequests = async (req, res) => {
   }
 };
 
-// =====================================
 // 4. SENT REQUESTS
-// =====================================
-
 const getSentRequests = async (req, res) => {
   try {
     const requests = await FriendRequest.find({
@@ -205,7 +180,6 @@ const getSentRequests = async (req, res) => {
     });
   } catch (error) {
     console.error("Sent requests error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to fetch sent requests"
@@ -213,10 +187,7 @@ const getSentRequests = async (req, res) => {
   }
 };
 
-// =====================================
 // 5. ACCEPT FRIEND REQUEST
-// =====================================
-
 const acceptFriendRequest = async (req, res) => {
   try {
     const { requestId } = req.params;
@@ -241,10 +212,7 @@ const acceptFriendRequest = async (req, res) => {
       });
     }
 
-    const [userA, userB] = getSortedIds(
-      request.sender,
-      request.receiver
-    );
+    const [userA, userB] = getSortedIds(request.sender, request.receiver);
 
     await Friendship.findOneAndUpdate(
       { userA, userB },
@@ -262,11 +230,11 @@ const acceptFriendRequest = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      message: "Friend request accepted successfully"
+      message: "Friend request accepted successfully",
+      anime: request.anime || ""
     });
   } catch (error) {
     console.error("Accept request error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to accept friend request"
@@ -274,10 +242,7 @@ const acceptFriendRequest = async (req, res) => {
   }
 };
 
-// =====================================
 // 6. REJECT FRIEND REQUEST
-// =====================================
-
 const rejectFriendRequest = async (req, res) => {
   try {
     const { requestId } = req.params;
@@ -316,7 +281,6 @@ const rejectFriendRequest = async (req, res) => {
     });
   } catch (error) {
     console.error("Reject request error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to reject request"
@@ -324,10 +288,7 @@ const rejectFriendRequest = async (req, res) => {
   }
 };
 
-// =====================================
 // 7. CANCEL SENT REQUEST
-// =====================================
-
 const cancelFriendRequest = async (req, res) => {
   try {
     const { requestId } = req.params;
@@ -358,7 +319,6 @@ const cancelFriendRequest = async (req, res) => {
     });
   } catch (error) {
     console.error("Cancel request error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to cancel friend request"
@@ -366,17 +326,11 @@ const cancelFriendRequest = async (req, res) => {
   }
 };
 
-// =====================================
-// 8. GET FRIENDS LIST
-// =====================================
-
+// 8. GET FRIENDS LIST (with connected anime topic when available)
 const getFriends = async (req, res) => {
   try {
     const friendships = await Friendship.find({
-      $or: [
-        { userA: req.userId },
-        { userB: req.userId }
-      ]
+      $or: [{ userA: req.userId }, { userB: req.userId }]
     });
 
     const friendIds = friendships.map((friendship) => {
@@ -389,14 +343,37 @@ const getFriends = async (req, res) => {
       _id: { $in: friendIds }
     }).select("username profilePicture bio");
 
+    const acceptedRequests = await FriendRequest.find({
+      status: "accepted",
+      $or: [{ sender: req.userId }, { receiver: req.userId }]
+    }).sort({ updatedAt: -1 });
+
+    const animeByUser = {};
+    acceptedRequests.forEach((r) => {
+      const otherId =
+        r.sender.toString() === req.userId.toString()
+          ? r.receiver.toString()
+          : r.sender.toString();
+      if (r.anime && !animeByUser[otherId]) {
+        animeByUser[otherId] = r.anime;
+      }
+    });
+
+    const enrichedFriends = friends.map((f) => ({
+      _id: f._id,
+      username: f.username,
+      profilePicture: f.profilePicture,
+      bio: f.bio,
+      connectedAnime: animeByUser[f._id.toString()] || ""
+    }));
+
     res.status(200).json({
       success: true,
-      count: friends.length,
-      friends
+      count: enrichedFriends.length,
+      friends: enrichedFriends
     });
   } catch (error) {
     console.error("Get friends error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to fetch friends"
@@ -404,10 +381,7 @@ const getFriends = async (req, res) => {
   }
 };
 
-// =====================================
 // 9. REMOVE FRIEND
-// =====================================
-
 const removeFriend = async (req, res) => {
   try {
     const friendId = req.params.userId;
@@ -419,10 +393,7 @@ const removeFriend = async (req, res) => {
       });
     }
 
-    const [userA, userB] = getSortedIds(
-      req.userId,
-      friendId
-    );
+    const [userA, userB] = getSortedIds(req.userId, friendId);
 
     const friendship = await Friendship.findOneAndDelete({
       userA,
@@ -442,7 +413,6 @@ const removeFriend = async (req, res) => {
     });
   } catch (error) {
     console.error("Remove friend error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to remove friend"
@@ -450,10 +420,7 @@ const removeFriend = async (req, res) => {
   }
 };
 
-// =====================================
 // 10. SEARCH USERS
-// =====================================
-
 const searchUsers = async (req, res) => {
   try {
     const search = req.query.search || "";
@@ -475,7 +442,6 @@ const searchUsers = async (req, res) => {
     });
   } catch (error) {
     console.error("Search users error:", error);
-
     res.status(500).json({
       success: false,
       message: "Unable to search users"

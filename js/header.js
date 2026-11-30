@@ -1,19 +1,11 @@
 /* ==========================================================
    Anemria — header.js  (SHARED HEADER)
-   Har page par ye 2 cheezein lagao (body ke bilkul shuru mein):
-       <div id="site-header"></div>
-       <script src="js/header.js"></script>
-   Ye header ko page mein daal deta hai, active link khud highlight
-   karta hai, aur login ke baad "Log in" ko "Log out" se replace karta hai.
    ========================================================== */
 (function () {
     'use strict';
 
-    /* ---- SIRF YE EK LINE CHECK KARNI HAI ----
-       Community page login ke baad user ko localStorage mein jis naam (key)
-       se save karta hai, wahi naam yahan likho.
-       Kaise dekhein: browser mein F12 -> Application -> Local Storage */
-    var USER_KEY = 'anemriaUser';
+    var USER_KEY = 'anemria_user';
+    var TOKEN_KEY = 'anemria_token';
 
     var LINKS = [
         ['index.html',      'Home'],
@@ -56,7 +48,6 @@
         '</header>';
     }
 
-    /* ---------- Header page mein daalo ---------- */
     var holder = document.getElementById('site-header');
     if (!holder) {
         holder = document.createElement('div');
@@ -65,18 +56,13 @@
     }
     holder.outerHTML = buildHeader();
 
-    /* ---------- Login state ---------- */
     function getUser() {
         try {
+            var token = localStorage.getItem(TOKEN_KEY);
             var raw = localStorage.getItem(USER_KEY);
-            if (!raw) return null;
-            try {
-                var u = JSON.parse(raw);
-                if (u && typeof u === 'object') return u;
-                return { name: String(u) };
-            } catch (e) {
-                return { name: raw };
-            }
+            if (!token || !raw) return null;
+            var u = JSON.parse(raw);
+            return (u && typeof u === 'object') ? u : null;
         } catch (e) {
             return null;
         }
@@ -92,8 +78,8 @@
         var u = getUser();
 
         if (u) {
-            var name = u.name || u.username || u.userName || u.displayName || 'Profile';
-            var pic  = u.avatar || u.photo || u.image || '';
+            var name = u.username || u.name || 'Profile';
+            var pic  = u.profilePicture || u.avatar || '';
 
             btn.textContent = 'Log out';
             btn.classList.add('is-logout');
@@ -120,27 +106,24 @@
 
     document.getElementById('authBtn').addEventListener('click', function () {
         if (getUser()) {
-            /* Log out */
-            try { localStorage.removeItem(USER_KEY); } catch (e) {}
+            try {
+                localStorage.removeItem(TOKEN_KEY);
+                localStorage.removeItem(USER_KEY);
+            } catch (e) {}
             updateAuth();
             window.dispatchEvent(new Event('anemria-auth'));
             if (currentPage() === 'community.html') location.reload();
         } else if (typeof window.openLogin === 'function') {
-            /* community page ka apna login popup (agar function ka naam openLogin ho) */
             window.openLogin();
         } else {
-            /* warna community page par bhej do */
             location.href = 'community.html#login';
         }
     });
 
-    /* dusre tab/page mein login-logout ho to yahan bhi update ho */
     window.addEventListener('storage', function (e) {
-        if (e.key === USER_KEY || e.key === null) updateAuth();
+        if (e.key === USER_KEY || e.key === TOKEN_KEY || e.key === null) updateAuth();
     });
     window.addEventListener('anemria-auth', updateAuth);
-
-    /* community ka login code login hone ke baad ye chala sakta hai: window.updateHeaderAuth() */
     window.updateHeaderAuth = updateAuth;
 
     updateAuth();
