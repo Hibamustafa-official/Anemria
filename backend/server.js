@@ -1,7 +1,7 @@
 require("dotenv").config();
 
 // ==========================================
-// ANEMRIA HUB - BACKEND SERVER
+// Anemria - BACKEND SERVER
 // ==========================================
 
 const express = require("express");

@@ -14,7 +14,7 @@ const sendEmail = async ({ to, subject, html, text }) => {
   });
 
   await transporter.sendMail({
-    from: `"Anemria Hub" <${process.env.EMAIL_USER}>`,
+    from: `"Anemria" <${process.env.EMAIL_USER}>`,
     to,
     subject,
     text,

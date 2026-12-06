@@ -1,17 +1,20 @@
-
 const express = require("express");
 const router = express.Router();
 
-// Import authentication controller functions
 const {
-    register,
-    login
+  register,
+  verifyEmailOtp,
+  resendVerificationOtp,
+  login,
+  forgotPassword,
+  resetPassword
 } = require("../controllers/authController");
 
-// Register a new user
 router.post("/register", register);
-
-// Login an existing user
+router.post("/verify-otp", verifyEmailOtp);
+router.post("/resend-otp", resendVerificationOtp);
 router.post("/login", login);
+router.post("/forgot-password", forgotPassword);
+router.post("/reset-password", resetPassword);
 
 module.exports = router;
