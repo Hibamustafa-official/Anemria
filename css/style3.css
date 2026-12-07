@@ -1,5 +1,5 @@
 /* ==========================================================
-   ANEMRIA HUB — style3.css  (Watch & Stream page)
+   ANEMRIA — style3.css  (Watch & Stream page)
    Dark (default) + Light via <html data-theme="dark|light">
    Header ki styling is file mein NAHI hai: wo css/header.css mein hai.
    ========================================================== */
@@ -82,8 +82,15 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 
 /* header wrapper: sticky chalne ke liye. Baqi styling header.css mein */
 #site-header { display: contents; }
-.site-header .profile-chip,
-.site-header #profileBox { display: none !important; }
+.site-header .profile-chip:not([hidden]),
+.site-header #profileBox:not([hidden]) {
+    display: inline-flex !important;
+    align-items: center !important;
+}
+.site-header .profile-chip[hidden],
+.site-header #profileBox[hidden] {
+    display: none !important;
+}
 
 /* ==========================================================
    3. HERO
@@ -316,6 +323,7 @@ a:focus-visible, button:focus-visible, input:focus-visible {
     position: absolute;
     inset: 0;
     width: 100%; height: 100%;
+    z-index: 2;
     pointer-events: none;
     user-select: none;
     filter: drop-shadow(0 10px 14px rgba(0, 0, 0, .2));
@@ -323,36 +331,39 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 
 .lcd-screen {
     position: absolute;
-    left: 1.39%; right: 1.45%; top: 2.56%; bottom: 11%;
-    z-index: 2;
+    left: 1.39%;
+    top: 2.56%;
+    width: 97.16%;
+    height: 86.44%;
+    z-index: 10;
     overflow: hidden;
-    background: #000;
-    container-type: size;
+    background: #050312;
+}
+
+.lcd-screen video,
+.lcd-screen iframe.yt-frame {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    opacity: 1;
+    visibility: visible;
+    border: 0;
+    background: #050312;
 }
 
 .lcd-screen video {
-    position: absolute;
-    inset: 0;
-    width: 100%; height: 100%;
     object-fit: contain;
     cursor: pointer;
-    background: #000;
 }
 
-/* shuru mein TV khali, click par play/pause */
 .stage:not(.is-playing) .lcd-screen video { visibility: hidden; }
-
-.lcd-screen iframe.yt-frame {
-    position: absolute;
-    inset: 0;
-    width: 100%; height: 100%;
-    border: 0;
-    background: #000;
-}
+.stage.is-playing .lcd-screen video { visibility: visible; }
 
 .idle, .lcd-glare { display: none !important; }
 
-/* now-playing bar */
 .now {
     display: flex; align-items: center; gap: 20px;
     max-width: 780px;
@@ -443,7 +454,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
     animation: headIn .9s .35s cubic-bezier(.2, .8, .2, 1) both;
 }
 
-/* 5 cards ek row mein */
 .poster-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 22px; }
 
 .poster {
@@ -489,7 +499,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
         0 22px 40px -8px rgba(236, 72, 153, .5);
 }
 
-/* poster image: no blur, poora card bharta hai */
 .poster-btn {
     position: relative;
     display: block;
@@ -537,12 +546,22 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .badge.n { left: 12px; background: rgba(20, 10, 60, .6); border: 1px solid rgba(255, 255, 255, .25); }
 .badge.h { right: 12px; background: linear-gradient(90deg, #f59e0b, #ec4899); }
 
-.poster-info { padding: 16px 16px 18px; text-align: left; color: #fff; background: linear-gradient(180deg, #281658, #170a3c); }
+.poster-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 16px 18px;
+    text-align: left;
+    color: #fff;
+    background: linear-gradient(180deg, #281658, #170a3c);
+}
 .poster-info h3 { min-height: 2.4em; font: 700 1.3rem/1.2 "Fredoka", sans-serif; color: #fff; }
 .poster-info p { margin: 4px 0 12px; font: 700 .9rem "Quicksand", sans-serif; color: #d8b4fe; }
 
 .cta {
     display: inline-block;
+    margin-top: auto;
+    align-self: flex-start;
     padding: 8px 18px;
     border-radius: 999px;
     font: 600 .88rem "Poppins", sans-serif;
@@ -559,7 +578,6 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 .empty { grid-column: 1 / -1; padding: 40px 0; text-align: center; font: 600 1.4rem "Fredoka", sans-serif; color: var(--accent); }
 .thumb-missing { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; font-weight: 700; color: #c4b5fd; }
 
-/* Load More */
 .load-wrap { text-align: center; margin-top: 44px; }
 .load-wrap .search-btn:disabled { opacity: .6; cursor: wait; }
 
@@ -627,4 +645,29 @@ footer::before { content: ""; position: absolute; top: 0; left: 0; right: 0; hei
 
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ===== RESPONSIVE FIX: watch ===== */
+@media (hover: none) {
+    .poster:hover, .strip-item:hover, .chip:hover { transform: none; }
+}
+
+@media (max-width: 480px) {
+    .hero { gap: 20px; }
+    .hero-hello { font-size: 0.8rem; padding: 8px 16px; }
+    .search-bar { padding: 6px 6px 6px 14px; gap: 8px; }
+    .search-bar input { font-size: 1rem; }
+    .search-btn { padding: 11px 16px; font-size: 0.92rem; }
+    .chip { padding: 7px 14px; font-size: 0.88rem; }
+    .stage { margin-top: 26px; }
+    .now { padding: 12px 16px; }
+    .library-head h2 { font-size: 1.9rem; }
+    .library-head { padding: 32px 16px 28px; }
+    .poster-grid { gap: 10px; }
+    .poster-info h3 { font-size: 1rem; }
+}
+
+.lcd-screen iframe.yt-frame {
+    visibility: visible !important;
+    opacity: 1 !important;
 }

@@ -105,9 +105,174 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('stories').scrollIntoView({ behavior: 'smooth' });
   }
   searchBtn.addEventListener('click', runSearch);
-  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') runSearch(); });
   moreBtn.addEventListener('click', loadMore);
+  /* ---------- Live suggestions (search box ke neeche) ---------- */
+  (function () {
+    var st = document.createElement('style');
+    st.id = 'anemriaSuggestStyle';
+    st.textContent =
+      '.anemria-suggest-box{position:fixed;z-index:999;background:#17132b;' +
+      'border:1px solid rgba(255,255,255,0.16);border-radius:12px;' +
+      'box-shadow:0 14px 32px rgba(0,0,0,0.45);max-height:320px;overflow-y:auto;text-align:left;}' +
+      '.anemria-suggest-item{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;' +
+      'border-bottom:1px solid rgba(255,255,255,0.06);color:#fff;font-size:13px;}' +
+      '.anemria-suggest-item:last-child{border-bottom:none;}' +
+      '.anemria-suggest-item:hover,.anemria-suggest-item.active{background:rgba(124,92,255,0.28);}' +
+      '.anemria-suggest-thumb{width:34px;height:46px;border-radius:6px;flex-shrink:0;' +
+      'background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;}' +
+      '.anemria-suggest-meta{display:flex;flex-direction:column;min-width:0;flex:1;}' +
+      '.anemria-suggest-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '.anemria-suggest-sub{font-size:11px;opacity:0.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '.anemria-suggest-empty{padding:10px 12px;font-size:12px;opacity:0.8;}';
+    document.head.appendChild(st);
 
+    var LOCAL = ['Death Note', 'Demon Slayer', "Hell's Paradise"];
+    var SQ = 'query($search:String){Page(page:1,perPage:7){media(search:$search,type:ANIME,' +
+      'sort:SEARCH_MATCH,isAdult:false){id title{romaji english} coverImage{medium} genres averageScore}}}';
+
+    // box body mein lagate hain, taake search card ka overflow:hidden usay kaat na de
+    var box = document.createElement('div');
+    box.className = 'anemria-suggest-box';
+    box.hidden = true;
+    document.body.appendChild(box);
+
+    var items = [], active = -1, token = 0, timer = null;
+
+    function ini(t) {
+      return String(t || '?').split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
+    }
+
+    function place() {
+      var r = input.parentElement.getBoundingClientRect();
+      box.style.top = (r.bottom + 6) + 'px';
+      box.style.left = r.left + 'px';
+      box.style.width = r.width + 'px';
+      box.style.right = 'auto';
+    }
+
+    function hide() { box.hidden = true; active = -1; }
+
+    function mark() {
+      Array.prototype.forEach.call(box.querySelectorAll('.anemria-suggest-item'), function (r, i) {
+        r.classList.toggle('active', i === active);
+      });
+    }
+
+    function pick(it) {
+      input.value = it.title;
+      hide();
+      runSearch();
+    }
+
+    function show(list) {
+      items = list.slice(0, 8);
+      active = -1;
+      box.innerHTML = '';
+      if (!items.length) {
+        box.appendChild(el('div', 'anemria-suggest-empty', 'No matching anime found'));
+      }
+      items.forEach(function (it, idx) {
+        var row = el('div', 'anemria-suggest-item');
+        var thumb = el('div', 'anemria-suggest-thumb');
+        if (it.img) {
+          var im = document.createElement('img');
+          im.src = it.img;
+          im.alt = '';
+          im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:6px;';
+          im.onerror = function () { im.remove(); thumb.textContent = ini(it.title); };
+          thumb.appendChild(im);
+        } else {
+          thumb.textContent = ini(it.title);
+        }
+        var meta = el('div', 'anemria-suggest-meta');
+        meta.appendChild(el('span', 'anemria-suggest-title', it.title));
+        meta.appendChild(el('span', 'anemria-suggest-sub', it.sub));
+        row.appendChild(thumb);
+        row.appendChild(meta);
+        row.addEventListener('mousedown', function (e) { e.preventDefault(); pick(it); });
+        row.addEventListener('mouseenter', function () { active = idx; mark(); });
+        box.appendChild(row);
+      });
+      place();
+      box.hidden = false;
+    }
+
+    function fetchSuggest(q) {
+      var my = ++token;
+      var low = q.toLowerCase();
+      var local = LOCAL.filter(function (n) { return n.toLowerCase().indexOf(low) !== -1; })
+        .map(function (n) { return { title: n, sub: 'Story on this page', img: '' }; });
+      if (local.length) show(local);
+
+      fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ query: SQ, variables: { search: q } })
+      }).then(function (r) { return r.json(); }).then(function (j) {
+        if (my !== token) return;
+        var media = (j.data && j.data.Page && j.data.Page.media) || [];
+        var seen = {}, out = local.slice();
+        out.forEach(function (l) { seen[l.title.toLowerCase()] = 1; });
+        media.forEach(function (a) {
+          var t = a.title.english || a.title.romaji;
+          if (seen[t.toLowerCase()]) return;
+          seen[t.toLowerCase()] = 1;
+          out.push({
+            title: t,
+            sub: [(a.genres || []).slice(0, 2).join(', '),
+                  a.averageScore ? '★ ' + (a.averageScore / 10).toFixed(1) : ''].filter(Boolean).join(' · '),
+            img: a.coverImage && a.coverImage.medium
+          });
+        });
+        show(out);
+      }).catch(function () {
+        if (my === token && !local.length) show([]);
+      });
+    }
+
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      var v = input.value.trim();
+      if (!v) { token++; hide(); return; }
+      timer = setTimeout(function () { fetchSuggest(v); }, 250);
+    });
+
+    input.addEventListener('focus', function () {
+      if (input.value.trim()) fetchSuggest(input.value.trim());
+    });
+
+    input.addEventListener('keydown', function (e) {
+      var open = !box.hidden && items.length;
+      if (e.key === 'ArrowDown' && open) {
+        e.preventDefault();
+        active = (active + 1) % items.length;
+        mark();
+      } else if (e.key === 'ArrowUp' && open) {
+        e.preventDefault();
+        active = (active - 1 + items.length) % items.length;
+        mark();
+      } else if (e.key === 'Escape') {
+        hide();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (open && active >= 0 && items[active]) {
+          pick(items[active]);
+        } else {
+          hide();
+          runSearch();
+        }
+      }
+    });
+
+    searchBtn.addEventListener('click', hide);
+
+    document.addEventListener('click', function (e) {
+      if (!box.contains(e.target) && e.target !== input) hide();
+    });
+
+    window.addEventListener('scroll', function () { if (!box.hidden) place(); }, true);
+    window.addEventListener('resize', function () { if (!box.hidden) place(); });
+  })();
   /* ---------- #story=ID par scroll + highlight ---------- */
   function show(node) {
     setTimeout(function () {

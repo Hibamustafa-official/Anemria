@@ -1,4 +1,4 @@
-/* Anemria Hub — watch.js (Watch & Stream page) + AniList API */
+/* Anemria — watch.js (Watch & Stream page) + AniList API */
 
 const API_URL = "https://graphql.anilist.co";
 
@@ -34,12 +34,11 @@ const localList = [
     key: title, title, image, video, trailerId: null, tag, badge: "HINDI"
 }));
 
-/* API se aaye hue anime (Load More + #watch=ID) */
 let extra = [];
-/* API search ke results */
 let apiResults = [];
+let morePage = 0;
+let moreNext = true;
 
-/* ===== Helpers ===== */
 const $ = id => document.getElementById(id);
 const grid = $("animeGrid");
 const input = $("animeSearch");
@@ -50,9 +49,11 @@ const screen = document.querySelector(".lcd-screen");
 const clearBtn = $("clearBtn");
 const loadWrap = $("loadWrap");
 const loadMoreBtn = $("loadMoreBtn");
+const fullscreenBtn = $("fullscreenBtn");
 
 let current = "";
 let searching = false;
+let ytFallbackTimer = null;
 
 function el(tag, cls, text) {
     const e = document.createElement(tag);
@@ -61,9 +62,9 @@ function el(tag, cls, text) {
     return e;
 }
 
-/* status line: optional links ke saath */
 function setStatus(msg, links) {
     const s = $("videoStatus");
+    if (!s) return;
     s.textContent = msg;
     (links || []).forEach(([label, url]) => {
         s.append(" ");
@@ -80,9 +81,6 @@ function pickRandom(list, count) {
     return [...list].sort(() => Math.random() - 0.5).slice(0, count);
 }
 
-/* ==========================================================
-   AniList API
-   ========================================================== */
 const WATCH_QUERY = `
 query ($id: Int, $search: String, $page: Int, $sort: [MediaSort]) {
   Page(page: $page, perPage: 24) {
@@ -113,17 +111,17 @@ function api(vars) {
     });
 }
 
-/* API ka anime -> hamare card ka format */
 function fromApi(a) {
-    const title = a.title.english || a.title.romaji;
+    const title = (a.title && (a.title.english || a.title.romaji)) || "Anime Trailer";
     const hasYt = a.trailer && a.trailer.site === "youtube" && a.trailer.id;
+    const genres = Array.isArray(a.genres) && a.genres.length ? a.genres.slice(0, 2).join(" · ") : "Anime";
     return {
         key: "anime-" + a.id,
         title,
         image: (a.coverImage && (a.coverImage.extraLarge || a.coverImage.large)) || "",
         video: null,
         trailerId: hasYt ? a.trailer.id : null,
-        tag: (a.genres || []).slice(0, 2).join(" · "),
+        tag: genres,
         badge: hasYt ? "TRAILER" : "NO TRAILER"
     };
 }
@@ -133,7 +131,6 @@ function sameTitle(a, b, loose) {
     return x === y || (loose && (y.startsWith(x) || x.startsWith(y)));
 }
 
-/* ===== Poster cards ===== */
 function renderAnime(list) {
     grid.replaceChildren();
 
@@ -162,7 +159,7 @@ function renderAnime(list) {
         const info = el("div", "poster-info");
         info.append(
             el("h3", "", anime.title),
-            el("p", "", anime.tag || ""),
+            el("p", "", anime.tag || "Anime"),
             el("span", "cta go", "▶ Watch now"),
             el("span", "cta live", "● Now playing")
         );
@@ -185,34 +182,67 @@ function renderAnime(list) {
     }
 }
 
-/* Jo bhi search box mein ho, uske hisaab se grid banao */
-function render() {
-    const q = input.value.trim().toLowerCase();
-    let list;
-
-    if (!q) {
-        list = localList.concat(extra);
-        loadWrap.hidden = !moreNext;
-    } else {
-        const local = localList.filter(a =>
-            a.title.toLowerCase().includes(q) || (a.tag || "").toLowerCase().includes(q));
-        const online = apiResults.filter(a => !local.some(l => sameTitle(l, a)));
-        list = local.concat(online);
-        loadWrap.hidden = true;
-    }
-    renderAnime(list);
+function getFilteredList(rawQ) {
+    const q = String(rawQ || "").trim().toLowerCase();
+    if (!q) return localList.concat(extra);
+    const local = localList.filter(a =>
+        a.title.toLowerCase().includes(q) || (a.tag || "").toLowerCase().includes(q));
+    const extraMatches = extra.filter(a =>
+        !local.some(l => sameTitle(l, a)) &&
+        (a.title.toLowerCase().includes(q) || (a.tag || "").toLowerCase().includes(q)));
+    const online = apiResults.filter(a =>
+        !local.some(l => sameTitle(l, a)) && !extraMatches.some(e => sameTitle(e, a)));
+    return local.concat(extraMatches, online);
 }
 
-/* ===== Player ===== */
-function removeYoutube() {
+function render() {
+    const q = input.value.trim().toLowerCase();
+    loadWrap.hidden = Boolean(q) || !moreNext;
+    renderAnime(getFilteredList(q));
+}
+
+function clearScreenOverlays() {
+    if (ytFallbackTimer) {
+        clearTimeout(ytFallbackTimer);
+        ytFallbackTimer = null;
+    }
+    if (!screen) return;
     const f = screen.querySelector("iframe.yt-frame");
     if (f) f.remove();
+    const n = screen.querySelector(".tv-notice");
+    if (n) n.remove();
+}
+
+function showTvNotice(anime, message) {
+    if (!screen) return;
+    const oldNotice = screen.querySelector(".tv-notice");
+    if (oldNotice) oldNotice.remove();
+
+    const box = el("div", "tv-notice");
+    box.append(el("p", "", message));
+
+    const q = encodeURIComponent(anime.title);
+    const linksWrap = el("div", "tv-notice-links");
+
+    const yt = el("a", "", "Open on YouTube");
+    yt.href = "https://www.youtube.com/results?search_query=" + q + "+official+trailer";
+    yt.target = "_blank";
+    yt.rel = "noopener noreferrer";
+
+    const cr = el("a", "", "Search Crunchyroll");
+    cr.href = "https://www.crunchyroll.com/search?q=" + q;
+    cr.target = "_blank";
+    cr.rel = "noopener noreferrer";
+
+    linksWrap.append(yt, cr);
+    box.append(linksWrap);
+    screen.append(box);
 }
 
 function playAnime(anime) {
     current = anime.key;
     player.pause();
-    removeYoutube();
+    clearScreenOverlays();
     setStatus("");
 
     $("videoTitle").textContent = anime.title;
@@ -221,21 +251,40 @@ function playAnime(anime) {
         p.classList.toggle("is-active", p.dataset.key === current));
 
     if (anime.video) {
-        /* 1) local Hindi mp4 */
         player.hidden = false;
+        player.controls = true;
+        player.preload = "auto";
         player.removeAttribute("poster");
-        player.src = anime.video;
+        player.style.opacity = "1";
+        player.style.visibility = "visible";
+        player.src = encodeURI(anime.video);
         player.load();
+
         $("nowLabel").textContent = "NOW PLAYING 🎬";
-        setStatus("Loading…");
+        setStatus("Loading video…");
         stage.classList.add("is-playing");
         lcd.scrollIntoView({ behavior: "smooth", block: "center" });
+
+        player.onloadeddata = () => {
+            if (player.videoWidth === 0 || player.videoHeight === 0) {
+                setStatus("Audio playing, but browser cannot decode this video codec (needs H.264 MP4).");
+            } else {
+                setStatus("");
+            }
+        };
+
+        player.onerror = () => {
+            showTvNotice(anime, "Local MP4 file could not load. Check filename or open externally:");
+            setStatus("Video file could not load. Check filename in videos/ folder or codec.");
+        };
+
         player.play()
-            .then(() => setStatus(""))
-            .catch(() => setStatus("Press ▶ on the screen to start"));
+            .then(() => {
+                if (player.videoWidth > 0) setStatus("");
+            })
+            .catch(() => setStatus("Press ▶ on the player to start"));
 
     } else if (anime.trailerId) {
-        /* 2) API wala anime: official YouTube trailer */
         player.hidden = true;
         const f = document.createElement("iframe");
         f.className = "yt-frame";
@@ -243,16 +292,42 @@ function playAnime(anime) {
         f.title = anime.title + " trailer";
         f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
         f.allowFullscreen = true;
-        screen.append(f);
+
+        let settled = false;
+        ytFallbackTimer = setTimeout(() => {
+            if (settled || current !== anime.key) return;
+            settled = true;
+            showTvNotice(
+                anime,
+                "Trailer embed is taking too long or is blocked on embedded players."
+            );
+            setStatus("If screen stays blank, watch on an official platform:", [
+                ["YouTube", "https://www.youtube.com/results?search_query=" + encodeURIComponent(anime.title) + "+official+trailer"],
+                ["Crunchyroll", "https://www.crunchyroll.com/search?q=" + encodeURIComponent(anime.title)]
+            ]);
+        }, 4500);
+
+        f.addEventListener("load", () => {
+            settled = true;
+            if (ytFallbackTimer) {
+                clearTimeout(ytFallbackTimer);
+                ytFallbackTimer = null;
+            }
+            setStatus("");
+        });
+
+        if (screen) screen.append(f);
         $("nowLabel").textContent = "OFFICIAL TRAILER 🎬";
+        setStatus("Loading trailer…");
         stage.classList.add("is-playing");
         lcd.scrollIntoView({ behavior: "smooth", block: "center" });
 
     } else {
-        /* 3) trailer hai hi nahi */
+        player.hidden = true;
         stage.classList.remove("is-playing", "is-live");
         $("nowLabel").textContent = "NO TRAILER FOUND 😢";
         const q = encodeURIComponent(anime.title);
+        showTvNotice(anime, "No embedded trailer available for this title.");
         setStatus("Trailer not available here. Watch on an official platform:", [
             ["YouTube", "https://www.youtube.com/results?search_query=" + q + "+official+trailer"],
             ["Crunchyroll", "https://www.crunchyroll.com/search?q=" + q]
@@ -261,7 +336,115 @@ function playAnime(anime) {
     }
 }
 
-/* ===== Search (local turant + API thori der baad) ===== */
+if (fullscreenBtn) {
+    fullscreenBtn.addEventListener("click", () => {
+        const ytFrame = screen && screen.querySelector("iframe.yt-frame");
+        const target = ytFrame || (!player.hidden ? player : screen);
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(() => {});
+        } else if (target && target.requestFullscreen) {
+            target.requestFullscreen().catch(() => {});
+        } else if (player && player.webkitEnterFullscreen) {
+            player.webkitEnterFullscreen();
+        }
+    });
+}
+
+/* ===== Live Suggestions on #animeSearch ===== */
+(function injectWatchSuggestStyle() {
+    if (document.getElementById("anemriaWatchSuggestStyle")) return;
+    const st = document.createElement("style");
+    st.id = "anemriaWatchSuggestStyle";
+    st.textContent =
+        ".anemria-suggest-box{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:999;" +
+        "background:#17132b;border:1px solid rgba(255,255,255,0.16);border-radius:12px;" +
+        "box-shadow:0 14px 32px rgba(0,0,0,0.45);max-height:300px;overflow-y:auto;text-align:left;}" +
+        ".anemria-suggest-item{padding:9px 12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.06);" +
+        "color:#fff;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:10px;}" +
+        ".anemria-suggest-item:last-child{border-bottom:none;}" +
+        ".anemria-suggest-item:hover,.anemria-suggest-item.active{background:rgba(124,92,255,0.28);}" +
+        ".anemria-suggest-sub{font-size:11px;opacity:0.75;white-space:nowrap;}";
+    document.head.appendChild(st);
+})();
+
+let suggestBox = null;
+let suggestIdx = -1;
+let suggestList = [];
+
+function hideSuggest() {
+    if (suggestBox) suggestBox.hidden = true;
+    suggestIdx = -1;
+}
+
+function ensureSuggest() {
+    if (!input) return null;
+    if (!suggestBox) {
+        const parent = input.parentElement;
+        if (parent && getComputedStyle(parent).position === "static") {
+            parent.style.position = "relative";
+        }
+        suggestBox = el("div", "anemria-suggest-box");
+        suggestBox.hidden = true;
+        if (parent) parent.appendChild(suggestBox);
+    }
+    return suggestBox;
+}
+
+function highlightSuggest() {
+    if (!suggestBox) return;
+    [...suggestBox.querySelectorAll(".anemria-suggest-item")].forEach((r, i) =>
+        r.classList.toggle("active", i === suggestIdx));
+}
+
+function renderWatchSuggestions(rawVal) {
+    const q = String(rawVal || "").trim().toLowerCase();
+    if (!q) {
+        hideSuggest();
+        return;
+    }
+
+    const box = ensureSuggest();
+    if (!box) return;
+
+    suggestList = getFilteredList(q).slice(0, 7);
+    suggestIdx = -1;
+    box.innerHTML = "";
+
+    if (!suggestList.length) {
+        const empty = el("div", "anemria-suggest-sub", searching ? "Searching anime..." : "No matching anime found");
+        empty.style.padding = "10px 12px";
+        box.append(empty);
+        box.hidden = false;
+        return;
+    }
+
+    suggestList.forEach((anime, idx) => {
+        const row = el("div", "anemria-suggest-item");
+        row.append(
+            el("span", "", anime.title),
+            el("span", "anemria-suggest-sub", (anime.badge || "") + (anime.tag ? " · " + anime.tag : ""))
+        );
+
+        row.addEventListener("mousedown", e => {
+            e.preventDefault();
+            input.value = anime.title;
+            syncClear();
+            hideSuggest();
+            render();
+            playAnime(anime);
+        });
+
+        row.addEventListener("mouseenter", () => {
+            suggestIdx = idx;
+            highlightSuggest();
+        });
+
+        box.append(row);
+    });
+
+    box.hidden = false;
+}
+
 let debounceId = null;
 let searchToken = 0;
 
@@ -273,24 +456,28 @@ function runApiSearch() {
         searching = false;
         apiResults = [];
         render();
+        renderWatchSuggestions(q);
         return;
     }
 
     const token = ++searchToken;
     searching = true;
     render();
+    renderWatchSuggestions(q);
 
     api({ search: q, page: 1, sort: ["SEARCH_MATCH"] })
         .then(p => {
-            if (token !== searchToken) return;      // purana jawab ignore
+            if (token !== searchToken) return;
             apiResults = p.media.map(fromApi);
             searching = false;
             render();
+            renderWatchSuggestions(q);
         })
         .catch(() => {
             if (token !== searchToken) return;
             searching = false;
             render();
+            renderWatchSuggestions(q);
         });
 }
 
@@ -298,24 +485,66 @@ function syncClear() {
     clearBtn.hidden = input.value === "";
 }
 
-$("searchBtn").addEventListener("click", runApiSearch);
+$("searchBtn").addEventListener("click", () => {
+    hideSuggest();
+    runApiSearch();
+});
 
 input.addEventListener("input", () => {
     syncClear();
     apiResults = [];
     searchToken++;
     searching = false;
-    render();                                       // local results turant
+    render();
+    renderWatchSuggestions(input.value);
     clearTimeout(debounceId);
-    debounceId = setTimeout(runApiSearch, 500);     // API 0.5 sec ruk kar
+    debounceId = setTimeout(runApiSearch, 450);
 });
-input.addEventListener("keydown", e => { if (e.key === "Enter") runApiSearch(); });
+
+input.addEventListener("focus", () => {
+    if (input.value.trim()) renderWatchSuggestions(input.value);
+});
+
+input.addEventListener("keydown", e => {
+    const rows = suggestBox && !suggestBox.hidden ? [...suggestBox.querySelectorAll(".anemria-suggest-item")] : [];
+    if (e.key === "ArrowDown" && rows.length) {
+        e.preventDefault();
+        suggestIdx = (suggestIdx + 1) % rows.length;
+        highlightSuggest();
+    } else if (e.key === "ArrowUp" && rows.length) {
+        e.preventDefault();
+        suggestIdx = (suggestIdx - 1 + rows.length) % rows.length;
+        highlightSuggest();
+    } else if (e.key === "Escape") {
+        hideSuggest();
+    } else if (e.key === "Enter") {
+        if (suggestIdx >= 0 && suggestList[suggestIdx]) {
+            e.preventDefault();
+            const picked = suggestList[suggestIdx];
+            input.value = picked.title;
+            syncClear();
+            hideSuggest();
+            render();
+            playAnime(picked);
+        } else {
+            hideSuggest();
+            runApiSearch();
+        }
+    }
+});
+
+document.addEventListener("click", e => {
+    if (suggestBox && !suggestBox.contains(e.target) && e.target !== input) {
+        hideSuggest();
+    }
+});
 
 clearBtn.addEventListener("click", () => {
     input.value = "";
     apiResults = [];
     searchToken++;
     searching = false;
+    hideSuggest();
     syncClear();
     render();
     input.focus();
@@ -325,10 +554,6 @@ $("surpriseBtn").addEventListener("click", () => {
     const pool = localList.concat(extra);
     playAnime(pool[Math.floor(Math.random() * pool.length)]);
 });
-
-/* ===== Load More (popular anime, sirf jin ka trailer ho) ===== */
-let morePage = 0;
-let moreNext = true;
 
 function loadMore() {
     morePage++;
@@ -354,7 +579,6 @@ function loadMore() {
 }
 loadMoreBtn.addEventListener("click", loadMore);
 
-/* ===== Quick-pick chips (local list se) ===== */
 function buildChips() {
     const box = document.querySelector(".chips");
     const surprise = $("surpriseBtn");
@@ -371,7 +595,6 @@ function buildChips() {
     });
 }
 
-/* ===== Hero typing text ===== */
 const typedWord = $("typedWord");
 let typedFull = "";
 let typedLast = "";
@@ -411,7 +634,6 @@ $("typedBtn").addEventListener("click", () => {
     if (anime) playAnime(anime);
 });
 
-/* ===== Player state (sirf local video ke liye) ===== */
 player.addEventListener("play",  () => stage.classList.add("is-live"));
 player.addEventListener("pause", () => stage.classList.remove("is-live"));
 player.addEventListener("ended", () => stage.classList.remove("is-live"));
@@ -424,7 +646,6 @@ player.addEventListener("click", () => {
     else player.pause();
 });
 
-/* ===== Index se aaya hua link:  watch.html#watch=anime-123 ===== */
 function goHash() {
     const m = location.hash.match(/^#watch=anime-(\d+)$/);
     if (!m) return;
@@ -443,10 +664,13 @@ function goHash() {
 }
 window.addEventListener("hashchange", goHash);
 
-/* ===== Start ===== */
 render();
 buildChips();
 syncClear();
+
+if (typeof window.updateHeaderAuth === "function") {
+    window.updateHeaderAuth();
+}
 
 if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
     typedWord.textContent = nextTypedName();

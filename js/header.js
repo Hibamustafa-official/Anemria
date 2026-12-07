@@ -1,11 +1,12 @@
 /* ==========================================================
-   Anemria — header.js  (SHARED HEADER)
+   Anemria — header.js  (SHARED HEADER — FORCE SYNC)
    ========================================================== */
 (function () {
     'use strict';
 
     var USER_KEY = 'anemria_user';
     var TOKEN_KEY = 'anemria_token';
+    var LOGO_SRC = 'images/Anemria%20logo.webp';
 
     var LINKS = [
         ['index.html',      'Home'],
@@ -30,8 +31,10 @@
         return '' +
         '<header class="site-header">' +
             '<div class="logo-container">' +
-                '<h1>Anemria</h1>' +
-                '<p>Your Ultimate Anime Universe Hub</p>' +
+                '<a href="index.html" class="brand-link" aria-label="Anemria Home">' +
+                    '<img src="' + LOGO_SRC + '" alt="Anemria logo" class="brand-logo">' +
+                    '<span class="brand-name">Anemria</span>' +
+                '</a>' +
             '</div>' +
             '<nav aria-label="Main navigation"><ul>' + items + '</ul></nav>' +
             '<div class="header-actions">' +
@@ -60,9 +63,16 @@
         try {
             var token = localStorage.getItem(TOKEN_KEY);
             var raw = localStorage.getItem(USER_KEY);
-            if (!token || !raw) return null;
-            var u = JSON.parse(raw);
-            return (u && typeof u === 'object') ? u : null;
+            if (raw) {
+                var u = JSON.parse(raw);
+                if (u && typeof u === 'object' && (u.username || u.name || u.email)) {
+                    return u;
+                }
+            }
+            if (token) {
+                return { username: 'Profile', profilePicture: '' };
+            }
+            return null;
         } catch (e) {
             return null;
         }
@@ -73,25 +83,34 @@
         var chip = document.getElementById('profileBox');
         var av   = document.getElementById('hdAv');
         var nm   = document.getElementById('hdName');
-        if (!btn || !chip) return;
+        if (!btn || !chip || !av || !nm) return;
 
         var u = getUser();
 
         if (u) {
             var name = u.username || u.name || 'Profile';
-            var pic  = u.profilePicture || u.avatar || '';
+            var pic  = u.profilePicture || u.avatar || u.dp || '';
 
             btn.textContent = 'Log out';
             btn.classList.add('is-logout');
 
             chip.hidden = false;
+            chip.removeAttribute('hidden');
+            chip.style.display = 'inline-flex';
             nm.textContent = name;
-            av.textContent = '';
+
+            var existingImg = av.querySelector('img');
             if (pic) {
-                var img = document.createElement('img');
-                img.src = pic;
-                img.alt = '';
-                av.appendChild(img);
+                if (!existingImg || existingImg.getAttribute('src') !== pic) {
+                    av.textContent = '';
+                    var img = document.createElement('img');
+                    img.src = pic;
+                    img.alt = name;
+                    img.onerror = function () {
+                        av.textContent = String(name).charAt(0).toUpperCase();
+                    };
+                    av.appendChild(img);
+                }
             } else {
                 av.textContent = String(name).charAt(0).toUpperCase();
             }
@@ -99,32 +118,48 @@
             btn.textContent = 'Log in';
             btn.classList.remove('is-logout');
             chip.hidden = true;
+            chip.setAttribute('hidden', '');
+            chip.style.display = 'none';
             nm.textContent = '';
             av.textContent = '';
         }
     }
 
-    document.getElementById('authBtn').addEventListener('click', function () {
-        if (getUser()) {
-            try {
-                localStorage.removeItem(TOKEN_KEY);
-                localStorage.removeItem(USER_KEY);
-            } catch (e) {}
-            updateAuth();
-            window.dispatchEvent(new Event('anemria-auth'));
-            if (currentPage() === 'community.html') location.reload();
-        } else if (typeof window.openLogin === 'function') {
-            window.openLogin();
-        } else {
-            location.href = 'community.html#login';
-        }
-    });
+    var authBtnEl = document.getElementById('authBtn');
+    if (authBtnEl) {
+        authBtnEl.addEventListener('click', function () {
+            if (getUser()) {
+                try {
+                    localStorage.removeItem(TOKEN_KEY);
+                    localStorage.removeItem(USER_KEY);
+                } catch (e) {}
+                updateAuth();
+                window.dispatchEvent(new Event('anemria-auth'));
+                if (currentPage() === 'community.html') location.reload();
+            } else if (typeof window.openLogin === 'function') {
+                window.openLogin();
+            } else {
+                location.href = 'community.html#login';
+            }
+        });
+    }
 
     window.addEventListener('storage', function (e) {
-        if (e.key === USER_KEY || e.key === TOKEN_KEY || e.key === null) updateAuth();
+        if (!e || e.key === USER_KEY || e.key === TOKEN_KEY || e.key === null) updateAuth();
     });
     window.addEventListener('anemria-auth', updateAuth);
+    window.addEventListener('DOMContentLoaded', updateAuth);
+    window.addEventListener('load', updateAuth);
     window.updateHeaderAuth = updateAuth;
 
     updateAuth();
+
+    var syncCount = 0;
+    var syncTimer = setInterval(function () {
+        updateAuth();
+        syncCount += 1;
+        if (syncCount >= 12) {
+            clearInterval(syncTimer);
+        }
+    }, 500);
 })();

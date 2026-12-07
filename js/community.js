@@ -1,5 +1,5 @@
 /* ==========================================================
-   ANEMRIA HUB - community.js  (Backend API + Socket.IO)
+   Anemria - community.js  (Strict Real Backend API + Socket.IO)
    ========================================================== */
 
 const $ = id => document.getElementById(id);
@@ -7,33 +7,6 @@ const tpl = id => $(id).content.firstElementChild.cloneNode(true);
 const HINT = $("dmHint");
 const TOKEN_KEY = "anemria_token";
 const USER_KEY = "anemria_user";
-
-function seedPolls() {
-  const P = [
-    ["Shonen", "Best shonen of all time?", ["One Piece", "Naruto", "Bleach", "Dragon Ball"]],
-    ["Romance", "Best romance anime?", ["Your Name", "Toradora!", "Kaguya-sama: Love Is War", "Horimiya"]],
-    ["Fantasy", "Which fantasy world would you visit?", ["Fullmetal Alchemist", "Frieren", "Mushoku Tensei", "Made in Abyss"]],
-    ["Sci-Fi", "Best sci-fi anime?", ["Steins;Gate", "Cowboy Bebop", "Psycho-Pass", "Ghost in the Shell"]],
-    ["Comedy", "Funniest anime?", ["Gintama", "KonoSuba", "One Punch Man", "Nichijou"]],
-    ["Horror", "Scariest anime?", ["Another", "Parasyte", "Higurashi", "Junji Ito Collection"]],
-    ["Slice of Life", "Most relaxing anime?", ["Barakamon", "Laid-Back Camp", "Mushishi", "Non Non Biyori"]],
-    ["Sports", "Best sports anime?", ["Haikyu!!", "Blue Lock", "Kuroko’s Basketball", "Slam Dunk"]]
-  ];
-  return P.map((p, i) => ({
-    id: "s" + i,
-    isSeed: true,
-    type: p[0],
-    q: p[1],
-    opts: p[2],
-    optionCounts: [0, 0, 0, 0],
-    votesByUser: {},
-    totalVotes: 0,
-    ownerId: null,
-    byName: "Anemria",
-    byDp: "",
-    at: Date.now() - i * 1000
-  }));
-}
 
 let me = null;
 let polls = [];
@@ -43,7 +16,8 @@ let sentReqs = [];
 let friendsList = [];
 let messagesByFriend = {};
 
-let typeFilter = "All", mineOnly = false, chatWith = null, signup = false;
+let typeFilter = "All", mineOnly = false, chatWith = null;
+let authMode = "login";
 
 const myId = () => me ? String(me.id || me._id) : null;
 const fmt = n => n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
@@ -85,29 +59,17 @@ function showAnemriaToast(title, bodyText, opts = {}) {
     `</div>` +
     (hasActions
       ? `<div style="display:flex;gap:8px;margin-top:10px;justify-content:flex-end;">` +
-        (opts.onAccept
-          ? `<button type="button" class="btn go small toast-accept">Accept</button>`
-          : "") +
-        (opts.onReject
-          ? `<button type="button" class="btn small toast-reject">Reject</button>`
-          : "") +
+        (opts.onAccept ? `<button type="button" class="btn go small toast-accept">Accept</button>` : "") +
+        (opts.onReject ? `<button type="button" class="btn small toast-reject">Reject</button>` : "") +
         `</div>`
       : "");
 
   box.querySelector(".toast-close").onclick = removeAnemriaToast;
-
   if (opts.onAccept && box.querySelector(".toast-accept")) {
-    box.querySelector(".toast-accept").onclick = async () => {
-      removeAnemriaToast();
-      await opts.onAccept();
-    };
+    box.querySelector(".toast-accept").onclick = async () => { removeAnemriaToast(); await opts.onAccept(); };
   }
-
   if (opts.onReject && box.querySelector(".toast-reject")) {
-    box.querySelector(".toast-reject").onclick = async () => {
-      removeAnemriaToast();
-      await opts.onReject();
-    };
+    box.querySelector(".toast-reject").onclick = async () => { removeAnemriaToast(); await opts.onReject(); };
   }
 
   clearTimeout(toastTimer);
@@ -115,52 +77,38 @@ function showAnemriaToast(title, bodyText, opts = {}) {
 }
 
 /* ===== SOCKET.IO CLIENT ===== */
-const socket = typeof io !== "undefined" ? io("http://localhost:5000") : null;
+const socket = typeof io !== "undefined" ? io("http://localhost:5000", { reconnectionAttempts: 3, timeout: 3000 }) : null;
 
 function joinSocketRoom() {
-  if (socket && me && myId()) {
+  if (socket && socket.connected && me && myId()) {
     socket.emit("join_user", myId());
   }
 }
 
 if (socket) {
   socket.on("connect", joinSocketRoom);
-
   socket.on("new_private_message", (payload) => {
     if (!payload || !payload.message) return;
     const msg = payload.message;
     const senderId = String(msg.sender);
     messagesByFriend[senderId] = messagesByFriend[senderId] || [];
-
-    const exists = messagesByFriend[senderId].some(m => String(m._id) === String(msg._id));
-    if (!exists) {
+    if (!messagesByFriend[senderId].some(m => String(m._id) === String(msg._id))) {
       messagesByFriend[senderId].push(msg);
     }
-
     renderChats();
-    if (String(chatWith) === senderId) {
-      renderDM();
-    }
+    if (String(chatWith) === senderId) renderDM();
   });
-
   socket.on("new_friend_request", async (payload) => {
     if (!me) return;
     await loadSocialFromBackend();
     renderAll();
-
     const who = (payload && payload.senderName) || "Someone";
     const why = payload && payload.anime ? `Wants to talk about ${payload.anime}` : "Sent you a friend request";
     const reqObj = payload && payload.senderId ? findIncomingReq(payload.senderId) : incomingReqs[0];
-
     showAnemriaToast(
       `${who} sent a request`,
       `${why} — you can Accept or Reject here or in Friends tab.`,
-      reqObj
-        ? {
-            onAccept: () => acceptReqById(reqObj._id),
-            onReject: () => rejectReqById(reqObj._id)
-          }
-        : {}
+      reqObj ? { onAccept: () => acceptReqById(reqObj._id), onReject: () => rejectReqById(reqObj._id) } : {}
     );
   });
 }
@@ -183,11 +131,16 @@ function fileToDp(file) {
 }
 
 function fillAv(el, name, dp) {
+  if (!el) return;
   el.textContent = "";
   if (dp) {
     const im = document.createElement("img");
-    im.alt = "";
+    im.alt = name || "";
     im.src = dp;
+    im.onerror = () => {
+      im.remove();
+      el.textContent = (name || "?")[0].toUpperCase();
+    };
     el.appendChild(im);
   } else {
     el.textContent = (name || "?")[0].toUpperCase();
@@ -222,34 +175,78 @@ function renderStats() {
   $("stRequests").textContent = me ? incomingReqs.length : 0;
 }
 
-/* ===== 3. LOGIN / SIGN UP + PASSWORD EYE ===== */
-function resetPasswordEye() {
+/* ===== 3. REAL LOGIN / SIGN UP / OTP / FORGOT PASSWORD ===== */
+function resetPasswordEyes() {
   if ($("authPass")) {
     $("authPass").type = "password";
+    if ($("togglePass")) {
+      $("togglePass").setAttribute("aria-pressed", "false");
+      $("togglePass").setAttribute("aria-label", "Show password");
+    }
   }
-  if ($("togglePass")) {
-    $("togglePass").setAttribute("aria-pressed", "false");
-    $("togglePass").setAttribute("aria-label", "Show password");
+  if ($("authNewPass")) {
+    $("authNewPass").type = "password";
+    if ($("toggleNewPass")) {
+      $("toggleNewPass").setAttribute("aria-pressed", "false");
+      $("toggleNewPass").setAttribute("aria-label", "Show new password");
+    }
   }
 }
 
-function setMode(s) {
-  signup = s;
-  $("goLogin").setAttribute("aria-pressed", !s);
-  $("goSignup").setAttribute("aria-pressed", s);
-  $("usernameRow").hidden = !s;
-  $("dpRow").hidden = !s;
-  $("authUser").required = s;
-  $("authEmail").required = true;
-  $("authSubmit").textContent = s ? "Create account" : "Log in";
-  $("authPass").autocomplete = s ? "new-password" : "current-password";
-  $("authNote").textContent = "";
-  resetPasswordEye();
+function setAuthMode(mode, keepEmail = false) {
+  authMode = mode;
+  const isLogin = mode === "login";
+  const isSignup = mode === "signup";
+  const isVerify = mode === "verify_signup";
+  const isForgotSend = mode === "forgot_send";
+  const isForgotReset = mode === "forgot_reset";
+
+  if ($("goLogin")) $("goLogin").setAttribute("aria-pressed", String(isLogin || isForgotSend || isForgotReset));
+  if ($("goSignup")) $("goSignup").setAttribute("aria-pressed", String(isSignup || isVerify));
+
+  if ($("usernameRow")) $("usernameRow").hidden = !isSignup;
+  if ($("emailRow")) $("emailRow").hidden = false;
+  if ($("passwordRow")) $("passwordRow").hidden = !(isLogin || isSignup);
+  if ($("otpRow")) $("otpRow").hidden = !(isVerify || isForgotReset);
+  if ($("newPasswordRow")) $("newPasswordRow").hidden = !isForgotReset;
+  if ($("dpRow")) $("dpRow").hidden = !isSignup;
+
+  if ($("authUser")) $("authUser").required = isSignup;
+  if ($("authEmail")) {
+    $("authEmail").required = true;
+    $("authEmail").readOnly = false;
+    if (!keepEmail) $("authEmail").value = "";
+  }
+  if ($("authPass")) {
+    $("authPass").required = isLogin || isSignup;
+    $("authPass").autocomplete = isSignup ? "new-password" : "current-password";
+  }
+  if ($("authOtp")) $("authOtp").required = isVerify || isForgotReset;
+  if ($("authNewPass")) $("authNewPass").required = isForgotReset;
+
+  if ($("forgotPassBtn")) $("forgotPassBtn").hidden = !isLogin;
+  if ($("verifyEmailLinkBtn")) $("verifyEmailLinkBtn").hidden = !isLogin;
+  if ($("resendOtpBtn")) $("resendOtpBtn").hidden = !(isVerify || isForgotReset);
+
+  if ($("authSubmit")) {
+    if (isLogin) $("authSubmit").textContent = "Log in";
+    else if (isSignup) $("authSubmit").textContent = "Send code";
+    else if (isVerify) $("authSubmit").textContent = "Verify email";
+    else if (isForgotSend) $("authSubmit").textContent = "Send reset code";
+    else if (isForgotReset) $("authSubmit").textContent = "Reset password";
+  }
+
+  if ($("authNote")) $("authNote").textContent = "";
+  resetPasswordEyes();
 }
 
-function openAuth(s) {
+function openAuth(asSignup = false, presetEmail = "", startMode = null) {
   $("authForm").reset();
-  setMode(!!s);
+  const targetMode = startMode || (asSignup ? "signup" : "login");
+  setAuthMode(targetMode, false);
+  if (presetEmail && $("authEmail")) {
+    $("authEmail").value = presetEmail;
+  }
   $("authDlg").showModal();
 }
 window.openLogin = () => openAuth(false);
@@ -260,6 +257,15 @@ if ($("togglePass") && $("authPass")) {
     $("authPass").type = show ? "text" : "password";
     $("togglePass").setAttribute("aria-pressed", String(show));
     $("togglePass").setAttribute("aria-label", show ? "Hide password" : "Show password");
+  };
+}
+
+if ($("toggleNewPass") && $("authNewPass")) {
+  $("toggleNewPass").onclick = () => {
+    const show = $("authNewPass").type === "password";
+    $("authNewPass").type = show ? "text" : "password";
+    $("toggleNewPass").setAttribute("aria-pressed", String(show));
+    $("toggleNewPass").setAttribute("aria-label", show ? "Hide new password" : "Show new password");
   };
 }
 
@@ -284,78 +290,170 @@ function clearAuthStorage() {
   mineOnly = false;
 }
 
-$("goLogin").onclick = () => setMode(false);
-$("goSignup").onclick = () => setMode(true);
+$("goLogin").onclick = () => setAuthMode("login", false);
+$("goSignup").onclick = () => setAuthMode("signup", false);
 $("authCancel").onclick = () => {
-  resetPasswordEye();
+  resetPasswordEyes();
   $("authDlg").close();
 };
 
-$("authBtn").onclick = async () => {
-  if (me) {
-    clearAuthStorage();
-    if (window.updateHeaderAuth) window.updateHeaderAuth();
-    await refreshFromBackend();
-  } else {
-    openAuth(false);
+if ($("forgotPassBtn")) {
+  $("forgotPassBtn").onclick = () => {
+    const currentEmail = ($("authEmail") && $("authEmail").value.trim()) || "";
+    setAuthMode("forgot_send", true);
+    if (currentEmail && $("authEmail")) $("authEmail").value = currentEmail;
+    if ($("authNote")) $("authNote").textContent = "Enter your account email to receive a 6-digit reset code.";
+  };
+}
+
+if ($("verifyEmailLinkBtn")) {
+  $("verifyEmailLinkBtn").onclick = () => {
+    const currentEmail = ($("authEmail") && $("authEmail").value.trim()) || "";
+    setAuthMode("verify_signup", true);
+    if (currentEmail && $("authEmail")) $("authEmail").value = currentEmail;
+    if ($("authNote")) {
+      $("authNote").textContent = "Enter your email and 6-digit code, or click Resend code.";
+    }
+  };
+}
+
+if ($("resendOtpBtn")) {
+  $("resendOtpBtn").onclick = async () => {
+    const email = ($("authEmail") && $("authEmail").value.trim().toLowerCase()) || "";
+    const note = $("authNote");
+    if (!email) {
+      if (note) note.textContent = "Enter your email first.";
+      return;
+    }
+
+    const endpoint = authMode === "forgot_reset" ? "/auth/forgot-password" : "/auth/resend-otp";
+    if (note) note.textContent = "Sending new code...";
+
+    try {
+      const res = await apiRequest(endpoint, {
+        method: "POST",
+        body: JSON.stringify({ email })
+      });
+      if (note) note.textContent = res.message || "A new 6-digit code has been sent to your email.";
+      if ($("authOtp")) $("authOtp").focus();
+    } catch (err) {
+      if (note) note.textContent = err.message || "Could not resend code.";
+    }
+  };
+}
+
+async function completeLoginSession(token, backendUser, pendingDp) {
+  localStorage.setItem(TOKEN_KEY, token);
+  let userObj = {
+    id: backendUser.id || backendUser._id,
+    username: backendUser.username,
+    email: backendUser.email,
+    profilePicture: backendUser.profilePicture || "",
+    bio: backendUser.bio || ""
+  };
+
+  if (pendingDp) {
+    try {
+      const updated = await apiRequest("/profile/me", {
+        method: "PUT",
+        body: JSON.stringify({ profilePicture: pendingDp })
+      });
+      if (updated && updated.user) {
+        userObj.profilePicture = updated.user.profilePicture || pendingDp;
+      }
+    } catch (e) {}
   }
-};
+
+  me = userObj;
+  localStorage.setItem(USER_KEY, JSON.stringify(userObj));
+  joinSocketRoom();
+  if (window.updateHeaderAuth) window.updateHeaderAuth();
+  resetPasswordEyes();
+  $("authDlg").close();
+  await refreshFromBackend();
+  applyPending();
+}
+
+let pendingSignupDp = null;
 
 $("authForm").onsubmit = async e => {
   e.preventDefault();
   const note = $("authNote");
   note.textContent = "";
 
-  const email = $("authEmail").value.trim().toLowerCase();
-  const password = $("authPass").value;
-  const username = $("authUser").value.trim();
-
-  if (signup && !/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
-    note.textContent = "Username: 3 to 20 letters, numbers or underscore.";
-    return;
-  }
+  const email = ($("authEmail").value || "").trim().toLowerCase();
+  const password = ($("authPass").value || "");
+  const username = ($("authUser").value || "").trim();
+  const otp = ($("authOtp") && $("authOtp").value.trim()) || "";
+  const newPassword = ($("authNewPass") && $("authNewPass").value) || "";
 
   try {
-    let data;
-    if (signup) {
-      data = await apiRequest("/auth/register", {
+    if (authMode === "signup") {
+      if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+        note.textContent = "Username: 3 to 20 letters, numbers or underscore.";
+        return;
+      }
+      pendingSignupDp = await fileToDp($("authDp").files[0]);
+      const data = await apiRequest("/auth/register", {
         method: "POST",
         body: JSON.stringify({ username, email, password })
       });
-      const dp = await fileToDp($("authDp").files[0]);
-      localStorage.setItem(TOKEN_KEY, data.token);
-      if (dp) {
-        const updated = await apiRequest("/profile/me", {
-          method: "PUT",
-          body: JSON.stringify({ profilePicture: dp })
-        });
-        data.user = updated.user;
-      }
-    } else {
-      data = await apiRequest("/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password })
-      });
-      localStorage.setItem(TOKEN_KEY, data.token);
+      setAuthMode("verify_signup", true);
+      if ($("authEmail")) $("authEmail").value = data.email || email;
+      note.textContent = data.message || "Verification code sent to your email.";
+      if ($("authOtp")) $("authOtp").focus();
+      return;
     }
 
-    const userObj = {
-      id: data.user.id || data.user._id,
-      username: data.user.username,
-      email: data.user.email,
-      profilePicture: data.user.profilePicture || "",
-      bio: data.user.bio || ""
-    };
-    me = userObj;
-    localStorage.setItem(USER_KEY, JSON.stringify(userObj));
-    joinSocketRoom();
+    if (authMode === "verify_signup") {
+      const data = await apiRequest("/auth/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ email, code: otp })
+      });
+      const dpToApply = pendingSignupDp;
+      pendingSignupDp = null;
+      await completeLoginSession(data.token, data.user, dpToApply);
+      return;
+    }
 
-    if (window.updateHeaderAuth) window.updateHeaderAuth();
-    resetPasswordEye();
-    $("authDlg").close();
-    await refreshFromBackend();
-    applyPending();
+    if (authMode === "forgot_send") {
+      const data = await apiRequest("/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email })
+      });
+      setAuthMode("forgot_reset", true);
+      if ($("authEmail")) $("authEmail").value = email;
+      note.textContent = data.message || "Reset code sent to your email.";
+      if ($("authOtp")) $("authOtp").focus();
+      return;
+    }
+
+    if (authMode === "forgot_reset") {
+      const data = await apiRequest("/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ email, code: otp, newPassword })
+      });
+      setAuthMode("login", true);
+      if ($("authEmail")) $("authEmail").value = email;
+      if ($("authPass")) $("authPass").value = "";
+      note.textContent = data.message || "Password reset successful. Please log in.";
+      return;
+    }
+
+    const data = await apiRequest("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password })
+    });
+    await completeLoginSession(data.token, data.user, null);
   } catch (err) {
+    if (err && err.isNetworkError) {
+      note.textContent = "Backend server is offline. Please start the backend server and try again.";
+      return;
+    }
+    if (authMode === "login" && /verify your email/i.test(err.message || "")) {
+      setAuthMode("verify_signup", true);
+      if ($("authEmail")) $("authEmail").value = email;
+    }
     note.textContent = err.message || "Authentication failed.";
   }
 };
@@ -400,17 +498,29 @@ async function loadPollsFromBackend() {
   try {
     const res = await apiRequest("/polls");
     const list = Array.isArray(res.polls) ? res.polls : [];
-    polls = list.length > 0 ? list.map(normalizePoll) : seedPolls();
+    polls = list.map(normalizePoll);
   } catch (e) {
-    polls = seedPolls();
+    polls = [];
   }
 }
 
 async function loadSocialFromBackend() {
   const token = localStorage.getItem(TOKEN_KEY);
+  const cachedRaw = localStorage.getItem(USER_KEY);
+
   if (!token) {
     me = null;
     return;
+  }
+
+  if (cachedRaw) {
+    try {
+      const parsed = JSON.parse(cachedRaw);
+      if (parsed && typeof parsed === "object") {
+        me = parsed;
+        if (window.updateHeaderAuth) window.updateHeaderAuth();
+      }
+    } catch (e) {}
   }
 
   try {
@@ -439,8 +549,10 @@ async function loadSocialFromBackend() {
     sentReqs = sentRes.requests || [];
     friendsList = frRes.friends || [];
   } catch (e) {
-    clearAuthStorage();
-    if (window.updateHeaderAuth) window.updateHeaderAuth();
+    if (e && e.status === 401) {
+      clearAuthStorage();
+      if (window.updateHeaderAuth) window.updateHeaderAuth();
+    }
   }
 }
 
@@ -467,6 +579,118 @@ async function refreshFromBackend() {
   renderAll();
 }
 
+/* ===== Live Suggestions Helper for Community Inputs ===== */
+(function injectCommunitySuggestStyle() {
+  if (document.getElementById("anemriaCommunitySuggestStyle")) return;
+  const st = document.createElement("style");
+  st.id = "anemriaCommunitySuggestStyle";
+  st.textContent =
+    ".anemria-suggest-box{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:999;" +
+    "background:#17132b;border:1px solid rgba(255,255,255,0.16);border-radius:12px;" +
+    "box-shadow:0 14px 32px rgba(0,0,0,0.45);max-height:240px;overflow-y:auto;text-align:left;}" +
+    ".anemria-suggest-item{padding:8px 12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.06);" +
+    "color:#fff;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px;}" +
+    ".anemria-suggest-item:last-child{border-bottom:none;}" +
+    ".anemria-suggest-item:hover,.anemria-suggest-item.active{background:rgba(124,92,255,0.28);}" +
+    ".anemria-suggest-sub{font-size:11px;opacity:0.75;}";
+  document.head.appendChild(st);
+})();
+
+function attachLiveSuggest(inputEl, getItemsFn, onPickFn) {
+  if (!inputEl) return { hide: () => {} };
+  let box = null;
+  let activeIdx = -1;
+  let currentItems = [];
+
+  function hide() {
+    if (box) box.hidden = true;
+    activeIdx = -1;
+  }
+
+  function ensure() {
+    if (!box) {
+      const parent = inputEl.parentElement;
+      if (parent && getComputedStyle(parent).position === "static") {
+        parent.style.position = "relative";
+      }
+      box = document.createElement("div");
+      box.className = "anemria-suggest-box";
+      box.hidden = true;
+      if (parent) parent.appendChild(box);
+    }
+    return box;
+  }
+
+  function highlight() {
+    if (!box) return;
+    [...box.querySelectorAll(".anemria-suggest-item")].forEach((r, i) =>
+      r.classList.toggle("active", i === activeIdx));
+  }
+
+  function showSuggestions(rawVal) {
+    const q = String(rawVal || "").trim().toLowerCase();
+    if (!q) { hide(); return; }
+    const b = ensure();
+    currentItems = (getItemsFn(q) || []).slice(0, 6);
+    activeIdx = -1;
+    b.innerHTML = "";
+
+    if (!currentItems.length) {
+      const em = document.createElement("div");
+      em.className = "anemria-suggest-sub";
+      em.style.padding = "9px 12px";
+      em.textContent = "No matching suggestions";
+      b.appendChild(em);
+      b.hidden = false;
+      return;
+    }
+
+    currentItems.forEach((item, idx) => {
+      const row = document.createElement("div");
+      row.className = "anemria-suggest-item";
+      const main = document.createElement("span");
+      main.textContent = item.label;
+      const sub = document.createElement("span");
+      sub.className = "anemria-suggest-sub";
+      sub.textContent = item.sub || "";
+      row.append(main, sub);
+
+      row.addEventListener("mousedown", e => {
+        e.preventDefault();
+        inputEl.value = item.value;
+        hide();
+        onPickFn(item);
+      });
+      row.addEventListener("mouseenter", () => { activeIdx = idx; highlight(); });
+      b.appendChild(row);
+    });
+    b.hidden = false;
+  }
+
+  inputEl.addEventListener("focus", () => { if (inputEl.value.trim()) showSuggestions(inputEl.value); });
+  inputEl.addEventListener("keydown", e => {
+    const rows = box && !box.hidden ? [...box.querySelectorAll(".anemria-suggest-item")] : [];
+    if (e.key === "ArrowDown" && rows.length) {
+      e.preventDefault(); activeIdx = (activeIdx + 1) % rows.length; highlight();
+    } else if (e.key === "ArrowUp" && rows.length) {
+      e.preventDefault(); activeIdx = (activeIdx - 1 + rows.length) % rows.length; highlight();
+    } else if (e.key === "Escape") {
+      hide();
+    } else if (e.key === "Enter" && activeIdx >= 0 && currentItems[activeIdx]) {
+      e.preventDefault();
+      const picked = currentItems[activeIdx];
+      inputEl.value = picked.value;
+      hide();
+      onPickFn(picked);
+    }
+  });
+  document.addEventListener("click", e => {
+    if (box && !box.contains(e.target) && e.target !== inputEl) hide();
+  });
+
+  return { show: showSuggestions, hide };
+}
+
 /* ===== 5. POLLS ===== */
 const votedAnime = p => {
   const uid = myId();
@@ -476,7 +700,7 @@ const votedAnime = p => {
 
 function pollFriendBtn(p, btn) {
   const o = p.ownerId;
-  if (!o || p.isSeed || String(o) === String(myId())) {
+  if (!o || String(o) === String(myId())) {
     btn.hidden = true;
     return;
   }
@@ -517,7 +741,10 @@ function renderPolls() {
   const filtered = polls.filter(p =>
     (typeFilter === "All" || p.type === typeFilter) &&
     (!mineOnly || (uid && String(p.ownerId) === uid)) &&
-    (!q || (p.byName || "").toLowerCase().includes(q))
+    (!q ||
+      (p.byName || "").toLowerCase().includes(q) ||
+      (p.q || "").toLowerCase().includes(q) ||
+      (p.opts || []).some(o => o.toLowerCase().includes(q)))
   );
 
   filtered.forEach(p => {
@@ -525,12 +752,12 @@ function renderPolls() {
     el.dataset.id = p.id;
     el.querySelector(".tag").textContent = p.type;
     el.querySelector(".q").textContent = p.q;
-    el.querySelector(".by").textContent = p.byName || "Anemria";
+    el.querySelector(".by").textContent = p.byName || "Member";
     el.querySelector(".date").textContent = new Date(p.at).toLocaleDateString("en-US");
-    fillAv(el.querySelector(".poll-head .av"), p.byName || "Anemria", p.byDp || "");
+    fillAv(el.querySelector(".poll-head .av"), p.byName || "Member", p.byDp || "");
 
     const del = el.querySelector(".del");
-    if (uid && !p.isSeed && String(p.ownerId) === uid) {
+    if (uid && String(p.ownerId) === uid) {
       del.hidden = false;
       del.onclick = async () => {
         if (!confirm("Delete this poll?")) return;
@@ -571,10 +798,6 @@ function renderPolls() {
 
 async function vote(p, optionIndex) {
   if (needLogin()) return;
-  if (p.isSeed) {
-    alert("Create a real poll or vote on community polls saved in MongoDB.");
-    return;
-  }
   try {
     await apiRequest(`/polls/${p.id}/vote`, {
       method: "POST",
@@ -608,9 +831,30 @@ $("myPolls").onclick = () => {
   renderAuth();
 };
 
+const pollSuggest = attachLiveSuggest(
+  $("pollSearch"),
+  q => {
+    const out = [];
+    const seen = new Set();
+    polls.forEach(p => {
+      if ((p.byName || "").toLowerCase().includes(q) && !seen.has("by:" + p.byName)) {
+        seen.add("by:" + p.byName);
+        out.push({ label: p.byName, sub: "Author", value: p.byName });
+      }
+      if ((p.q || "").toLowerCase().includes(q) && !seen.has("q:" + p.q)) {
+        seen.add("q:" + p.q);
+        out.push({ label: p.q, sub: p.type, value: p.q });
+      }
+    });
+    return out;
+  },
+  () => renderPolls()
+);
+
 let pollTimer;
 $("pollSearch").oninput = () => {
   clearTimeout(pollTimer);
+  pollSuggest.show($("pollSearch").value);
   pollTimer = setTimeout(renderPolls, 150);
 };
 
@@ -675,7 +919,7 @@ async function sendReq(targetUserId, anime) {
       method: "POST",
       body: JSON.stringify({ anime: anime || "" })
     });
-    if (socket) {
+    if (socket && socket.connected) {
       socket.emit("friend_request_sent", {
         receiverId: String(targetUserId),
         senderId: String(myId()),
@@ -685,10 +929,7 @@ async function sendReq(targetUserId, anime) {
     }
     await loadSocialFromBackend();
     renderAll();
-    showAnemriaToast(
-      "Friend request sent",
-      anime ? `Anime topic: ${anime}` : "Saved in Friends tab."
-    );
+    showAnemriaToast("Friend request sent", anime ? `Anime topic: ${anime}` : "Delivered in real time.");
   } catch (err) {
     alert(err.message);
   }
@@ -720,10 +961,7 @@ async function acceptReqById(requestId) {
     await apiRequest(`/friends/accept/${requestId}`, { method: "PUT" });
     await loadSocialFromBackend();
     renderAll();
-    showAnemriaToast(
-      "Request accepted",
-      "Added to your friends. Open Friends tab to message."
-    );
+    showAnemriaToast("Request accepted", "Added to your friends. Open Friends tab to message.");
   } catch (err) {
     alert(err.message);
   }
@@ -826,7 +1064,22 @@ function renderFriends() {
     : "No other accounts yet. Ask a friend to sign up.";
 }
 
-$("peopleSearch").oninput = renderFriends;
+const peopleSuggest = attachLiveSuggest(
+  $("peopleSearch"),
+  q => people
+    .filter(u => (u.username || "").toLowerCase().includes(q))
+    .map(u => ({
+      label: u.username,
+      sub: isFriendId(u._id) ? "Friend" : (u.favoriteAnime || "Member"),
+      value: u.username
+    })),
+  () => renderFriends()
+);
+
+$("peopleSearch").oninput = () => {
+  peopleSuggest.show($("peopleSearch").value);
+  renderFriends();
+};
 
 $("dpBtn").onclick = () => $("dpInput").click();
 $("dpInput").onchange = async () => {
@@ -948,23 +1201,18 @@ $("dmForm").onsubmit = async e => {
   e.preventDefault();
   const t = $("dmText").value.trim();
   if (!t || !me || !chatWith || !isFriendId(chatWith)) return;
+  const fid = String(chatWith);
 
   try {
-    const res = await apiRequest(`/messages/${chatWith}`, {
+    const res = await apiRequest(`/messages/${fid}`, {
       method: "POST",
       body: JSON.stringify({ text: t })
     });
-    const fid = String(chatWith);
     messagesByFriend[fid] = messagesByFriend[fid] || [];
     messagesByFriend[fid].push(res.data);
-
-    if (socket) {
-      socket.emit("private_message_sent", {
-        receiverId: fid,
-        message: res.data
-      });
+    if (socket && socket.connected) {
+      socket.emit("private_message_sent", { receiverId: fid, message: res.data });
     }
-
     $("dmText").value = "";
     renderDM();
     renderChats();
@@ -981,15 +1229,22 @@ $("dmBack").onclick = () => {
 
 /* ===== 8. DRAW EVERYTHING ===== */
 function renderAuth() {
-  $("authBtn").textContent = me ? "Log out" : "Log in";
-  $("profileBox").hidden = !me;
+  const chip = $("profileBox");
+  if (chip) {
+    chip.hidden = !me;
+    chip.style.display = me ? "inline-flex" : "none";
+  }
   if (me) {
     fillAv($("hdAv"), me.username, me.profilePicture || "");
-    $("hdName").textContent = me.username;
+    if ($("hdName")) $("hdName").textContent = me.username;
+    fillAv($("composerAv"), me.username, me.profilePicture || "");
+  } else {
+    if ($("hdName")) $("hdName").textContent = "";
+    if ($("hdAv")) $("hdAv").textContent = "";
+    if ($("composerAv")) $("composerAv").textContent = "You";
   }
-  if (me) fillAv($("composerAv"), me.username, me.profilePicture || "");
-  else $("composerAv").textContent = "You";
-  $("myPolls").setAttribute("aria-pressed", mineOnly);
+  if (window.updateHeaderAuth) window.updateHeaderAuth();
+  if ($("myPolls")) $("myPolls").setAttribute("aria-pressed", mineOnly);
 }
 
 function renderAll() {
@@ -1022,7 +1277,16 @@ function handleHash() {
   }
 }
 
-$("profileBox").onclick = () => showTab("friends");
+window.addEventListener("anemria-auth", async () => {
+  if (!localStorage.getItem(TOKEN_KEY)) {
+    clearAuthStorage();
+    renderAll();
+  } else {
+    await refreshFromBackend();
+  }
+});
+
+if ($("profileBox")) $("profileBox").onclick = () => showTab("friends");
 setChips();
 refreshFromBackend().then(handleHash);
 window.addEventListener("hashchange", handleHash);

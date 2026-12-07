@@ -1,12 +1,8 @@
 /* ==========================================================
-   Anemria — header.css  (SHARED HEADER, har page par same)
-   Logo + nav + Log in/Log out + profile chip + dark/light toggle
-   Ye file self-contained hai: apne colours khud rakhti hai,
-   isliye har page par header ka rang aur spacing same rehti hai.
+   Anemria — header.css  (SHARED HEADER — HAR PAGE PAR SAME)
    ========================================================== */
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
 
-/* ---------- Header colours: DARK (default) ---------- */
 :root {
     --hd-bg: rgba(11, 7, 34, 0.78);
     --hd-card: rgba(32, 24, 82, 0.60);
@@ -15,32 +11,42 @@
     --hd-muted: #a69cdc;
     --hd-violet: #a78bfa;
     --hd-input: rgba(14, 10, 46, 0.75);
-    --hd-grad-hero: linear-gradient(90deg, #2f8bff, #a78bfa);   /* Anemria ka rang */
+    --hd-grad-hero: linear-gradient(90deg, #2f8bff, #a78bfa);
     --hd-rainbow: linear-gradient(90deg, #38bdf8, #a78bfa, #f472b6, #fbbf24);
 }
 
-/* ---------- LIGHT ---------- */
 [data-theme="light"] {
-    --hd-bg: rgba(255, 255, 255, 0.86);
+    --hd-bg: rgba(255, 255, 255, 0.88);
     --hd-card: #ffffff;
     --hd-border: rgba(124, 58, 237, 0.15);
     --hd-text: #241b4b;
     --hd-muted: #8277ad;
     --hd-violet: #7c3aed;
     --hd-input: rgba(255, 255, 255, 0.95);
-    --hd-grad-hero: linear-gradient(90deg, #2563eb, #7c3aed);   /* Anemria ka rang */
+    --hd-grad-hero: linear-gradient(90deg, #2563eb, #7c3aed);
     --hd-rainbow: linear-gradient(90deg, #0ea5e9, #8b5cf6, #ec4899, #f59e0b);
 }
 
-/* ---------- Reset (sirf header ke andar) ---------- */
 .site-header,
 .site-header *,
 .site-header *::before,
-.site-header *::after { box-sizing: border-box; }
+.site-header *::after {
+    box-sizing: border-box;
+}
 
-.site-header ul { list-style: none; margin: 0; padding: 0; }
-.site-header a { text-decoration: none; }
-.site-header button { font: inherit; }
+.site-header ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.site-header a {
+    text-decoration: none;
+}
+
+.site-header button {
+    font: inherit;
+}
 
 /* ==========================================================
    HEADER BAR
@@ -52,17 +58,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    gap: 16px;
     width: 100%;
     max-width: 100%;
-    padding: 14px 5% 17px;
+    padding: 20px 4% 23px;
     background: var(--hd-bg);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     transition: background 0.4s ease;
 }
 
-/* neeche rainbow line */
 .site-header::after {
     content: "";
     position: absolute;
@@ -74,12 +79,17 @@
 }
 
 /* ---------- Logo ---------- */
-.site-header .logo-container { flex-shrink: 0; }
+.site-header .logo-container {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    flex-shrink: 0;
+}
 
 .site-header .logo-container h1 {
     margin: 0;
     font-family: "Poppins", sans-serif;
-    font-size: 2.1rem;
+    font-size: 2rem;
     font-weight: 800;
     line-height: 1.05;
     background: var(--hd-grad-hero);
@@ -89,36 +99,47 @@
 }
 
 .site-header .logo-container p {
-    margin: 0;
-    font-family: "Poppins", sans-serif;
-    font-size: 0.62rem;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--hd-muted);
-    font-weight: 500;
-    white-space: nowrap;
+    display: none;
 }
 
-/* ---------- Nav (pill container) ---------- */
+/* ---------- Nav (equal padding & spacing for all 5 links) ---------- */
+.site-header nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+}
+
 .site-header nav ul {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px;
+    gap: 4px;
+    padding: 5px;
     border-radius: 999px;
     background: var(--hd-card);
     border: 1px solid var(--hd-border);
     box-shadow: 0 6px 20px rgba(139, 92, 246, 0.10);
 }
 
+.site-header nav li {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+}
+
 .site-header nav a {
-    display: block;
-    padding: 12px 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 38px;
+    padding: 0 18px;
     border-radius: 999px;
     border: 1px solid transparent;
     font-family: "Poppins", sans-serif;
     font-weight: 500;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+    line-height: 1;
     color: var(--hd-muted);
     white-space: nowrap;
     transition: all 0.25s ease;
@@ -142,22 +163,82 @@
 .site-header .header-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    justify-content: flex-end;
+    gap: 10px;
+    height: 40px;
     flex-shrink: 0;
 }
 
-/* ---------- Log in / Log out button ---------- */
+.site-header .profile-chip {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 4px 14px 4px 5px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(180, 160, 255, 0.3);
+    background: var(--hd-card);
+    font-family: "Poppins", sans-serif;
+    font-weight: 600;
+    font-size: 0.88rem;
+    line-height: 1;
+    color: var(--hd-text);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.site-header .profile-chip:hover {
+    border-color: var(--hd-violet);
+    transform: translateY(-2px);
+}
+
+.site-header .profile-chip[hidden] {
+    display: none !important;
+}
+
+.site-header .pc-av {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #6366f1, #ec4899);
+    color: #fff;
+    font-size: 0.85rem;
+}
+
+.site-header .pc-av img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.site-header .pc-name {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .site-header .auth-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
     height: 40px;
-    padding: 0 22px;
+    padding: 0 18px;
     border: 1.5px solid transparent;
     border-radius: 999px;
     background: var(--hd-grad-hero);
     color: #ffffff;
     font-family: "Poppins", sans-serif;
     font-weight: 600;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
+    line-height: 1;
     white-space: nowrap;
     cursor: pointer;
     transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease,
@@ -169,9 +250,10 @@
     box-shadow: 0 8px 22px rgba(59, 130, 246, 0.45);
 }
 
-.site-header .auth-btn:active { transform: translateY(0) scale(0.97); }
+.site-header .auth-btn:active {
+    transform: translateY(0) scale(0.97);
+}
 
-/* login ke baad: "Log out" (outline style) */
 .site-header .auth-btn.is-logout {
     background: transparent;
     color: var(--hd-text);
@@ -192,55 +274,13 @@
     outline-offset: 3px;
 }
 
-/* ---------- Profile chip (login ke baad dikhta hai) ---------- */
-.site-header .profile-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 16px 5px 5px;
-    border-radius: 999px;
-    border: 1.5px solid rgba(180, 160, 255, 0.3);
-    background: var(--hd-card);
-    font-family: "Poppins", sans-serif;
-    font-weight: 600;
-    font-size: 0.9rem;
-    color: var(--hd-text);
-    cursor: pointer;
-    transition: border-color 0.2s ease, transform 0.2s ease;
-}
-
-.site-header .profile-chip:hover { border-color: var(--hd-violet); transform: translateY(-2px); }
-.site-header .profile-chip[hidden] { display: none; }
-
-.site-header .pc-av {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    overflow: hidden;
-    background: linear-gradient(135deg, #6366f1, #ec4899);
-    color: #fff;
-    font-size: 0.85rem;
-}
-
-.site-header .pc-av img { width: 100%; height: 100%; object-fit: cover; }
-
-.site-header .pc-name {
-    max-width: 110px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 /* ==========================================================
    DARK / LIGHT TOGGLE
-   Moon = dark, Sun = light. State: <html data-theme="dark|light">
    ========================================================== */
 .site-header .theme-toggle {
     position: relative;
     flex-shrink: 0;
-    width: 96px;
+    width: 84px;
     height: 40px;
     border-radius: 999px;
     border: 1.5px solid var(--hd-border);
@@ -250,7 +290,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 12px;
+    padding: 0 10px;
     overflow: hidden;
     user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -261,23 +301,25 @@
 .site-header .theme-toggle:hover {
     border-color: var(--hd-violet);
     box-shadow: 0 0 18px rgba(167, 139, 250, 0.40);
-    transform: scale(1.05);
+    transform: scale(1.04);
 }
 
-.site-header .theme-toggle:active { transform: scale(0.95); }
+.site-header .theme-toggle:active {
+    transform: scale(0.96);
+}
 
 .site-header .theme-toggle svg {
     position: relative;
     z-index: 2;
+    width: 18px;
+    height: 18px;
     transition: color 0.3s ease, transform 0.5s cubic-bezier(.34, 1.56, .64, 1);
-    width: 20px;
-    height: 20px;
 }
 
 .site-header .toggle-knob {
     position: absolute;
     top: 50%;
-    left: 6px;
+    left: 5px;
     width: 28px;
     height: 28px;
     border-radius: 50%;
@@ -289,13 +331,20 @@
     z-index: 1;
 }
 
-.site-header .theme-toggle:active .toggle-knob { width: 36px; }
+.site-header .theme-toggle:active .toggle-knob {
+    width: 34px;
+}
 
-/* DARK state (default) */
-.site-header .icon-moon { color: #5b3fd1; transform: rotate(0deg) scale(1); }
-.site-header .icon-sun  { color: var(--hd-muted); transform: rotate(-90deg) scale(0.8); }
+.site-header .icon-moon {
+    color: #5b3fd1;
+    transform: rotate(0deg) scale(1);
+}
 
-/* LIGHT state */
+.site-header .icon-sun {
+    color: var(--hd-muted);
+    transform: rotate(-90deg) scale(0.8);
+}
+
 [data-theme="light"] .site-header .theme-toggle {
     background: linear-gradient(90deg, #ffe9b8, #ffd1ea);
     border-color: rgba(245, 158, 11, 0.55);
@@ -307,50 +356,380 @@
 }
 
 [data-theme="light"] .site-header .toggle-knob {
-    left: 62px;
+    left: 51px;
     background: linear-gradient(135deg, #fbbf24, #f59e0b);
     box-shadow: 0 0 14px rgba(245, 158, 11, 0.75);
 }
 
-[data-theme="light"] .site-header .theme-toggle:active .toggle-knob { left: 54px; }
+[data-theme="light"] .site-header .theme-toggle:active .toggle-knob {
+    left: 45px;
+}
 
-[data-theme="light"] .site-header .icon-moon { color: var(--hd-muted); transform: rotate(90deg) scale(0.8); }
-[data-theme="light"] .site-header .icon-sun  { color: #ffffff; transform: rotate(0deg) scale(1); }
+[data-theme="light"] .site-header .icon-moon {
+    color: #7c3aed;
+    opacity: 0.75;
+    transform: rotate(90deg) scale(0.85);
+}
+
+[data-theme="light"] .site-header .icon-sun {
+    color: #ffffff;
+    transform: rotate(0deg) scale(1);
+}
 
 /* ==========================================================
-   RESPONSIVE
+   RESPONSIVE — SAME FOR ALL PAGES
    ========================================================== */
-/* Log in button ki wajah se jagah kam padti hai, isliye tagline pehle chhup jati hai
-   (nav ki spacing wahi rehti hai) */
-@media (max-width: 1500px) {
-    .site-header { gap: 14px; }
-    .site-header .header-actions { gap: 10px; }
-    .site-header .logo-container p { display: none; }
+@media (max-width: 1450px) {
+    .site-header {
+        gap: 12px;
+        padding: 18px 3% 21px;
+    }
+    .site-header nav a {
+        padding: 0 14px;
+        font-size: 0.88rem;
+    }
 }
 
-@media (max-width: 1240px) {
-    .site-header nav a { padding: 12px 18px; }
+@media (max-width: 1220px) {
+    .site-header {
+        gap: 8px;
+        padding: 18px 2.5% 21px;
+    }
+    .site-header nav a {
+        padding: 0 11px;
+        font-size: 0.84rem;
+    }
+    .site-header .auth-btn {
+        padding: 0 14px;
+        font-size: 0.84rem;
+    }
+    .site-header .pc-name {
+        max-width: 72px;
+    }
 }
 
-@media (max-width: 1200px) {
-    .site-header nav a { padding: 11px 14px; font-size: 0.9rem; }
-}
-
-/* is se chhoti screen par logo upar, nav + buttons neeche (wrap) */
-@media (max-width: 1150px) {
-    .site-header { flex-wrap: wrap; justify-content: center; row-gap: 12px; }
-    .site-header .logo-container p { display: block; }
-    .site-header nav a { padding: 11px 16px; }
+@media (max-width: 1100px) {
+    .site-header {
+        flex-wrap: wrap;
+        justify-content: space-between;
+        row-gap: 12px;
+    }
+    .site-header .logo-container { order: 1; }
+    .site-header .header-actions { order: 2; }
+    .site-header nav { order: 3; flex: 1 1 100%; justify-content: center; }
+    .site-header nav ul {
+        max-width: 100%;
+        min-width: 0;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        border-radius: 999px;
+        scrollbar-width: none;
+    }
+    .site-header nav ul::-webkit-scrollbar { display: none; }
+    .site-header nav li { flex: none; }
 }
 
 @media (max-width: 700px) {
-    .site-header { padding: 12px 4% 15px; }
-    .site-header nav ul { flex-wrap: wrap; justify-content: center; border-radius: 26px; }
+    .site-header { padding: 14px 4% 17px; }
+    .site-header nav ul { justify-content: flex-start; flex-wrap: nowrap; border-radius: 999px; }
+    .site-header .header-actions { flex-wrap: nowrap; justify-content: flex-end; height: 40px; }
+}
+
+@media (max-width: 520px) {
+    .site-header .logo-container h1 { font-size: 1.5rem; }
+    .site-header .header-actions { gap: 6px; }
+    .site-header .pc-name { display: none; }
+    .site-header .profile-chip { padding: 4px; }
+    .site-header .auth-btn { padding: 0 14px; }
+}
+
+@media (max-width: 380px) {
+    .site-header .theme-toggle { width: 66px; }
+    [data-theme="light"] .site-header .toggle-knob { left: 33px; }
+    [data-theme="light"] .site-header .theme-toggle:active .toggle-knob { left: 27px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .site-header, .site-header *, .site-header *::before, .site-header *::after {
+    .site-header,
+    .site-header *,
+    .site-header *::before,
+    .site-header *::after {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+/* Top header profile chip har page par login ke baad clearly dikhe */
+.site-header .header-actions .profile-chip:not([hidden]) {
+    display: inline-flex !important;
+    align-items: center !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+.site-header .header-actions .profile-chip[hidden] {
+    display: none !important;
+}
+
+/* Clean crisp edges on header bar, nav pills, buttons, and toggle */
+.site-header {
+    background-clip: padding-box;
+    -webkit-background-clip: padding-box;
+}
+
+.site-header nav ul,
+.site-header nav a,
+.site-header nav a.active,
+.site-header .profile-chip,
+.site-header .auth-btn,
+.site-header .theme-toggle,
+.site-header .toggle-knob {
+    background-clip: padding-box;
+    -webkit-background-clip: padding-box;
+}
+
+.site-header nav a.active,
+.site-header .auth-btn:not(.is-logout) {
+    border: 0;
+}
+
+/* ===== Search suggestions: light theme fix ===== */
+[data-theme="light"] .anemria-suggest-box {
+    background: #ffffff;
+    border: 1px solid rgba(124, 58, 237, 0.20);
+    box-shadow: 0 14px 32px rgba(110, 80, 200, 0.18);
+}
+
+[data-theme="light"] .anemria-suggest-item {
+    color: #241b4b;
+    border-bottom-color: rgba(124, 58, 237, 0.10);
+}
+
+[data-theme="light"] .anemria-suggest-item:hover,
+[data-theme="light"] .anemria-suggest-item.active {
+    background: rgba(124, 58, 237, 0.10);
+}
+
+[data-theme="light"] .anemria-suggest-sub,
+[data-theme="light"] .anemria-suggest-empty {
+    color: #6a5fa8;
+    opacity: 1;
+}
+
+[data-theme="light"] .anemria-suggest-title {
+    color: #241b4b;
+}
+
+[data-theme="light"] .anemria-suggest-thumb {
+    background: rgba(124, 58, 237, 0.10);
+    color: #241b4b;
+}
+
+/* Community page ka pop-up (toast) bhi light theme mein white */
+[data-theme="light"] #anemria-toast {
+    background: #ffffff !important;
+    color: #241b4b !important;
+    border-color: rgba(124, 58, 237, 0.20) !important;
+    box-shadow: 0 10px 30px rgba(110, 80, 200, 0.20) !important;
+}
+
+#anemria-toast .toast-close {
+    color: inherit !important;
+}
+.logo-container .brand-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    line-height: 1;
+}
+
+.brand-logo {
+    width: 40px;
+    height: 40px;
+    max-width: 40px;
+    max-height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+}
+/* ===== Larger Brand Logo + Anemria Name ===== */
+.logo-container .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.brand-logo {
+    width: 50px;
+    height: 50px;
+    max-width: 50px;
+    max-height: 50px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    flex-shrink: 0;
+}
+
+.brand-name {
+    font-family: "Fredoka", "Poppins", sans-serif;
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    background: linear-gradient(90deg, #38bdf8, #a78bfa, #ec4899);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+[data-theme="light"] .brand-name {
+    background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+/* ===== Anemria Logo + Prominent Title Styling ===== */
+.logo-container .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.brand-logo {
+    width: 54px;
+    height: 54px;
+    max-width: 54px;
+    max-height: 54px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    flex-shrink: 0;
+}
+
+.brand-name {
+    font-family: "Fredoka", "Poppins", sans-serif;
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: 0.015em;
+    line-height: 1;
+    white-space: nowrap;
+    background: linear-gradient(90deg, #38bdf8, #a78bfa, #ec4899);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+[data-theme="light"] .brand-name {
+    background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+/* ===== Bigger Anemria Logo + Bigger Anemria Text ===== */
+.site-header {
+    min-height: 78px;
+}
+
+.logo-container {
+    flex-shrink: 0;
+    overflow: visible;
+}
+
+.logo-container .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    text-decoration: none;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.brand-logo {
+    width: 66px !important;
+    height: 66px !important;
+    min-width: 66px !important;
+    min-height: 66px !important;
+    max-width: 66px !important;
+    max-height: 66px !important;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    flex-shrink: 0;
+}
+
+.brand-name {
+    font-family: "Fredoka", "Poppins", sans-serif !important;
+    font-size: 2.45rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.015em;
+    line-height: 1;
+    white-space: nowrap;
+    background: linear-gradient(90deg, #38bdf8, #a78bfa, #ec4899);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+[data-theme="light"] .brand-name {
+    background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+/* ===== Balanced Anemria Logo + Text Size ===== */
+.site-header {
+    min-height: 70px;
+}
+
+.logo-container {
+    flex-shrink: 0;
+    overflow: visible;
+}
+
+.logo-container .brand-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    text-decoration: none;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.brand-logo {
+    width: 58px !important;
+    height: 58px !important;
+    min-width: 58px !important;
+    min-height: 58px !important;
+    max-width: 58px !important;
+    max-height: 58px !important;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    flex-shrink: 0;
+}
+
+.brand-name {
+    font-family: "Fredoka", "Poppins", sans-serif !important;
+    font-size: 1.85rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    white-space: nowrap;
+    background: linear-gradient(90deg, #38bdf8, #a78bfa, #ec4899);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+[data-theme="light"] .brand-name {
+    background: linear-gradient(90deg, #2563eb, #7c3aed, #db2777);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
 }

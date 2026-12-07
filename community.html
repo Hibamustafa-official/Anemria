@@ -13,6 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Poppins:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/style5.css?v=4">
+  <link rel="icon" type="image/webp" href="images/Anemria%20logo.webp">
   <link rel="stylesheet" href="css/header.css">
 
   <style>
@@ -242,7 +243,7 @@
 
   </main>
 
-  <!-- LOGIN / SIGN UP -->
+  <!-- LOGIN / SIGN UP / VERIFY OTP / FORGOT PASSWORD -->
   <dialog id="authDlg">
 
     <div class="auth-tabs">
@@ -264,7 +265,7 @@
         >
       </label>
 
-      <!-- Email: login and signup -->
+      <!-- Email: login, signup, verify, forgot/reset -->
       <label id="emailRow">Email
         <input
           id="authEmail"
@@ -275,18 +276,47 @@
         >
       </label>
 
-      <!-- Password -->
-      <label>Password
+      <!-- Password: login & signup -->
+      <label id="passwordRow">Password
         <div class="pw-wrap">
           <input
             id="authPass"
             type="password"
             minlength="8"
             autocomplete="current-password"
-            placeholder="Enter your password"
+            placeholder="Enter your password (min 8 chars)"
             required
           >
           <button type="button" class="pw-eye" id="togglePass" aria-label="Show password" aria-pressed="false">
+            &#128065;
+          </button>
+        </div>
+      </label>
+
+      <!-- OTP Code: verify email & reset password -->
+      <label id="otpRow" hidden>6-Digit Email Code
+        <input
+          id="authOtp"
+          type="text"
+          inputmode="numeric"
+          maxlength="6"
+          minlength="6"
+          autocomplete="one-time-code"
+          placeholder="Enter 6-digit code from email"
+        >
+      </label>
+
+      <!-- New Password: reset password -->
+      <label id="newPasswordRow" hidden>New Password
+        <div class="pw-wrap">
+          <input
+            id="authNewPass"
+            type="password"
+            minlength="8"
+            autocomplete="new-password"
+            placeholder="Enter new password (min 8 chars)"
+          >
+          <button type="button" class="pw-eye" id="toggleNewPass" aria-label="Show new password" aria-pressed="false">
             &#128065;
           </button>
         </div>
@@ -296,6 +326,12 @@
       <label id="dpRow" hidden>Profile picture (optional)
         <input id="authDp" type="file" accept="image/*">
       </label>
+
+      <div id="authLinksRow" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 0 4px;font-size:13px;">
+        <button type="button" id="forgotPassBtn" style="background:none;border:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0;font:inherit;">Forgot password?</button>
+        <button type="button" id="verifyEmailLinkBtn" style="background:none;border:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0;font:inherit;">Verify email</button>
+        <button type="button" id="resendOtpBtn" hidden style="background:none;border:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0;font:inherit;">Resend code</button>
+      </div>
 
       <p class="note" id="authNote"></p>
 
@@ -398,6 +434,13 @@
   <script src="http://localhost:5000/socket.io/socket.io.js"></script>
   <script src="js/api.js"></script>
   <script src="js/community.js"></script>
+  <script>
+    window.addEventListener("DOMContentLoaded", function () {
+      if (typeof window.updateHeaderAuth === "function") {
+        window.updateHeaderAuth();
+      }
+    });
+  </script>
 
 </body>
 </html>

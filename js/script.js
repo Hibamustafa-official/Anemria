@@ -1,4 +1,4 @@
-/* Anemria Hub — script.js */
+/* Anemria — script.js */
 
 /* ===== DARK / LIGHT THEME ===== */
 (function () {

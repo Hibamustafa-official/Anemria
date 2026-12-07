@@ -3,32 +3,89 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Watch & Stream — Anemria</title>
+    <title>Watch &amp; Stream — Anemria</title>
 
-    <!-- theme (dark/light): head mein hi rakhein taake page flash na kare -->
     <script src="js/script.js"></script>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Poppins:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="icon" type="image/webp" href="images/Anemria%20logo.webp">
     <link rel="stylesheet" href="./css/style3.css">
-    <link rel="stylesheet" href="./css/watch-ui.css">
-    <!-- Shared header ki styling (home jaisa header). Page ki CSS ke BAAD lagani hai -->
     <link rel="stylesheet" href="css/header.css">
 
-    <!-- is page ka apna JS -->
+    <style>
+        .lcd-screen {
+            position: relative;
+        }
+        .fs-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            z-index: 12;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 999px;
+            background: rgba(15, 10, 40, 0.82);
+            color: #fff;
+            font: 600 0.85rem/1 "Poppins", sans-serif;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+        }
+        .fs-btn:hover {
+            background: linear-gradient(90deg, #6366f1, #ec4899);
+            transform: scale(1.04);
+        }
+        .tv-notice {
+            position: absolute;
+            inset: 0;
+            z-index: 11;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 20px;
+            text-align: center;
+            background: rgba(5, 3, 18, 0.92);
+            color: #fff;
+        }
+        .tv-notice p {
+            max-width: 440px;
+            font: 600 0.95rem/1.45 "Quicksand", sans-serif;
+            color: #d8d0ff;
+        }
+        .tv-notice-links {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 4px;
+        }
+        .tv-notice-links a {
+            padding: 8px 16px;
+            border-radius: 999px;
+            font: 600 0.85rem/1 "Poppins", sans-serif;
+            color: #fff;
+            background: linear-gradient(90deg, #6366f1, #ec4899);
+        }
+    </style>
+
     <script src="js/watch.js" defer></script>
-    <script src="js/profile.js"></script>
 </head>
 <body>
 
-<!-- ================= HEADER (shared: js/header.js se aata hai) ================= -->
 <div id="site-header"></div>
 <script src="js/header.js"></script>
 
 <main class="ui">
 
-    <!-- ================= HERO: cute text (left) + long search (right) ================= -->
     <section class="hero" aria-label="Search anime">
 
-        <!-- LEFT: interactive typing text -->
         <div class="hero-left">
             <span class="hero-hello">
                 <span class="wave" aria-hidden="true">👋</span> Konnichiwa, anime fan!
@@ -45,7 +102,6 @@
             <p class="hero-hint">👆 Tap the name to play it, or type your own</p>
         </div>
 
-        <!-- RIGHT: long search bar + quick picks -->
         <div class="hero-right">
             <div class="search-bar">
                 <svg class="search-ico" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -73,7 +129,6 @@
 
     <p id="resultCount" class="count-pill" aria-live="polite"></p>
 
-    <!-- ================= INFO STRIP (TV ke upar) ================= -->
     <section class="strip" aria-label="Quick info">
         <div class="strip-item">
             <span class="strip-ico">🎬</span>
@@ -105,13 +160,13 @@
         </div>
     </section>
 
-    <!-- ================= LCD TV ================= -->
     <section class="stage" id="playerSection">
         <div class="lcd" id="lcd">
             <img class="lcd-img" src="images/lcd-tv.png" alt="">
 
             <div class="lcd-screen">
-                <video id="animePlayer" playsinline preload="metadata"></video>
+                <button type="button" class="fs-btn" id="fullscreenBtn" aria-label="Fullscreen video">⛶ Fullscreen</button>
+                <video id="animePlayer" controls controlsList="nodownload" playsinline preload="metadata"></video>
             </div>
         </div>
 
@@ -125,7 +180,6 @@
         <p id="videoStatus" class="status" aria-live="polite"></p>
     </section>
 
-    <!-- ================= LIBRARY ================= -->
     <section class="library">
         <div class="library-head">
             <h2>🌸 Pick your trailer</h2>
@@ -141,8 +195,42 @@
 </main>
 
 <footer>
-    <p>&copy; 2026 Anemria Hub. All Rights Reserved.</p>
+    <p>&copy; 2026 Anemria. All Rights Reserved.</p>
 </footer>
+
+<script>
+    window.addEventListener("DOMContentLoaded", function () {
+        if (typeof window.updateHeaderAuth === "function") {
+            window.updateHeaderAuth();
+        }
+
+        var stage = document.getElementById("playerSection");
+        var vid = document.getElementById("animePlayer");
+        var st = document.getElementById("videoStatus");
+
+        if (vid && stage) {
+            vid.addEventListener("loadedmetadata", function () {
+                stage.classList.add("is-playing");
+            });
+            vid.addEventListener("play", function () {
+                stage.classList.add("is-playing");
+                stage.classList.add("is-live");
+            });
+            vid.addEventListener("pause", function () {
+                stage.classList.remove("is-live");
+            });
+            vid.addEventListener("ended", function () {
+                stage.classList.remove("is-live");
+            });
+            vid.addEventListener("error", function () {
+                stage.classList.remove("is-live");
+                if (st && !st.textContent.trim()) {
+                    st.textContent = "Video load nahi ho saki — trailer file ya URL check karein.";
+                }
+            });
+        }
+    });
+</script>
 
 </body>
 </html>

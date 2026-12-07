@@ -1,20 +1,32 @@
-/* ==========================================================
-   Anemria Hub — index.js
-   Contains: Analytics charts, Smart Search (AniList API), Browse All,
-   Real Voices, Category click, Subtitle buttons, Polls, Create Poll,
-   Ryuk Chatbot, Join / Send Request buttons.
-   The theme toggle lives in script.js (not here).
-   ========================================================== */
-
 document.addEventListener('DOMContentLoaded', function () {
 
     var API_URL = 'https://graphql.anilist.co';
+    var TOKEN_KEY = 'anemria_token';
+    var USER_KEY = 'anemria_user';
+    var PENDING_KEY = 'anemria_pending';
 
-    /* ---------- Small helper functions ---------- */
+    var FALLBACK_ANIME = [
+        { id: 16498, title: { english: 'Attack on Titan', romaji: 'Shingeki no Kyojin' }, genres: ['Action', 'Drama', 'Fantasy'], averageScore: 85, episodes: 75, coverImage: { large: '' } },
+        { id: 1535,  title: { english: 'Death Note', romaji: 'Death Note' }, genres: ['Mystery', 'Psychological', 'Thriller'], averageScore: 84, episodes: 37, coverImage: { large: '' } },
+        { id: 20,    title: { english: 'Naruto', romaji: 'Naruto' }, genres: ['Action', 'Adventure'], averageScore: 80, episodes: 220, coverImage: { large: '' } },
+        { id: 21,    title: { english: 'One Piece', romaji: 'One Piece' }, genres: ['Action', 'Adventure', 'Fantasy'], averageScore: 88, episodes: null, coverImage: { large: '' } },
+        { id: 113415,title: { english: 'Jujutsu Kaisen', romaji: 'Jujutsu Kaisen' }, genres: ['Action', 'Drama', 'Supernatural'], averageScore: 85, episodes: 47, coverImage: { large: '' } },
+        { id: 101922,title: { english: 'Demon Slayer', romaji: 'Kimetsu no Yaiba' }, genres: ['Action', 'Adventure', 'Fantasy'], averageScore: 83, episodes: 55, coverImage: { large: '' } },
+        { id: 9253,  title: { english: 'Steins;Gate', romaji: 'Steins;Gate' }, genres: ['Drama', 'Psychological', 'Sci-Fi'], averageScore: 91, episodes: 24, coverImage: { large: '' } },
+        { id: 11061, title: { english: 'Hunter x Hunter', romaji: 'Hunter x Hunter (2011)' }, genres: ['Action', 'Adventure', 'Fantasy'], averageScore: 90, episodes: 148, coverImage: { large: '' } },
+        { id: 5114,  title: { english: 'Fullmetal Alchemist: Brotherhood', romaji: 'Hagane no Renkinjutsushi: Fullmetal Alchemist' }, genres: ['Action', 'Adventure', 'Drama'], averageScore: 91, episodes: 64, coverImage: { large: '' } },
+        { id: 21459, title: { english: 'My Hero Academia', romaji: 'Boku no Hero Academia' }, genres: ['Action', 'Adventure', 'Comedy'], averageScore: 79, episodes: 138, coverImage: { large: '' } },
+        { id: 32281, title: { english: 'Your Name', romaji: 'Kimi no Na wa.' }, genres: ['Drama', 'Romance', 'Supernatural'], averageScore: 85, episodes: 1, coverImage: { large: '' } },
+        { id: 19,    title: { english: 'Monster', romaji: 'Monster' }, genres: ['Drama', 'Horror', 'Mystery'], averageScore: 89, episodes: 74, coverImage: { large: '' } },
+        { id: 154965,title: { english: 'Solo Leveling', romaji: 'Ore dake Level Up na Ken' }, genres: ['Action', 'Adventure', 'Fantasy'], averageScore: 84, episodes: 25, coverImage: { large: '' } },
+        { id: 154587,title: { english: 'Frieren: Beyond Journey’s End', romaji: 'Sousou no Frieren' }, genres: ['Adventure', 'Drama', 'Fantasy'], averageScore: 93, episodes: 28, coverImage: { large: '' } },
+        { id: 127230,title: { english: 'Chainsaw Man', romaji: 'Chainsaw Man' }, genres: ['Action', 'Drama', 'Horror'], averageScore: 84, episodes: 12, coverImage: { large: '' } },
+        { id: 131516,title: { english: 'Hell’s Paradise', romaji: 'Jigokuraku' }, genres: ['Action', 'Adventure', 'Fantasy'], averageScore: 81, episodes: 13, coverImage: { large: '' } }
+    ];
+
     function $(sel, parent) { return (parent || document).querySelector(sel); }
     function $$(sel, parent) { return Array.prototype.slice.call((parent || document).querySelectorAll(sel)); }
 
-    // Create a new element (textContent is used, so it is safe)
     function el(tag, className, text) {
         var node = document.createElement(tag);
         if (className) node.className = className;
@@ -23,7 +35,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function initials(name) {
-        return name.split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
+        return String(name || '?').split(' ').map(function (w) { return w.charAt(0); }).join('').slice(0, 2).toUpperCase();
     }
 
     function saveLocal(key, value) {
@@ -33,11 +45,22 @@ document.addEventListener('DOMContentLoaded', function () {
         try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
     }
 
-    /* ==========================================================
-       ANALYTICS  (feeds Category Popularity + Monthly Viewers)
-       ========================================================== */
+    function getCurrentUser() {
+        return loadLocal(USER_KEY);
+    }
+
+    function isSameUser(u, me) {
+        if (!u || !me) return false;
+        var uid = String(u._id || u.id || '').trim();
+        var mid = String(me._id || me.id || '').trim();
+        if (uid && mid && uid === mid) return true;
+        var un = String(u.username || '').trim().toLowerCase();
+        var mn = String(me.username || '').trim().toLowerCase();
+        return Boolean(un && mn && un === mn);
+    }
+
     var STATS_KEY = 'anemria-analytics';
-    var USE_DEMO_SEED = true;   // set to false to start every chart from zero
+    var USE_DEMO_SEED = true;
 
     var CATEGORIES = [
         { id: 'psych',   name: 'Psychological Thriller', fill: '',      seed: 92 },
@@ -47,9 +70,8 @@ document.addEventListener('DOMContentLoaded', function () {
     ];
 
     var MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    var MONTH_SEEDS = [40, 65, 55, 85, 0];   // oldest -> current month
+    var MONTH_SEEDS = [40, 65, 55, 85, 0];
 
-    // AniList genre -> our category id
     var GENRE_TO_CAT = {
         'Psychological': 'psych', 'Thriller': 'psych', 'Horror': 'psych', 'Mystery': 'psych',
         'Fantasy': 'fantasy', 'Action': 'fantasy', 'Supernatural': 'fantasy',
@@ -74,7 +96,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return loadLocal(STATS_KEY) || { categories: {}, months: {} };
     }
 
-    // Call this on every user action. categoryId can be null (only the month counts).
     function track(categoryId) {
         var stats = loadStats();
         if (categoryId) stats.categories[categoryId] = (stats.categories[categoryId] || 0) + 1;
@@ -87,7 +108,6 @@ document.addEventListener('DOMContentLoaded', function () {
     function renderCharts() {
         var stats = loadStats();
 
-        /* ----- Category Popularity (bars) ----- */
         var barCard = $('.bar-chart');
         if (barCard) {
             var counts = CATEGORIES.map(function (c) {
@@ -116,7 +136,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
 
-        /* ----- Monthly Viewers (columns) ----- */
         var colChart = $('.column-chart');
         if (colChart) {
             var now = new Date();
@@ -139,9 +158,8 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    renderCharts();   // draw the charts when the page opens
+    renderCharts();
 
-    /* ---------- AniList API call ---------- */
     function anilist(query, variables) {
         return fetch(API_URL, {
             method: 'POST',
@@ -158,10 +176,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    /* ==========================================================
-       1) VOICE ACTORS  (Real Voices Behind the Anime)
-       ========================================================== */
-    var voiceGrid = $('#voices .voice-grid');   // scoped to the voices section only
+    var voiceGrid = $('#voices .voice-grid');
     var voiceIntro = $('#voices .section-intro');
     var defaultVoiceHTML = voiceGrid ? voiceGrid.innerHTML : '';
     var defaultIntroText = voiceIntro ? voiceIntro.textContent : '';
@@ -188,9 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
             img.src = imageUrl;
             img.alt = actorName;
             img.loading = 'lazy';
-            img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;';
-            // If the image fails to load, show initials instead
-            img.onerror = function () { avatar.textContent = initials(actorName); };
+            img.onerror = function () { img.remove(); avatar.textContent = initials(actorName); };
             avatar.appendChild(img);
         } else {
             avatar.textContent = initials(actorName);
@@ -211,9 +224,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function loadVoices(animeId) {
         if (!voiceGrid) return;
-        voiceGrid.innerHTML = '';
-        voiceGrid.appendChild(el('p', 'section-intro', 'Loading voice actors...'));
-
         anilist(VOICE_QUERY, { id: animeId })
             .then(function (data) {
                 var media = data.Media;
@@ -226,28 +236,43 @@ document.addEventListener('DOMContentLoaded', function () {
                     cards.push(makeVoiceCard(actor.name.full, actor.image && actor.image.medium, edge.node.name.full, title));
                 });
 
+                if (!cards.length) return;
                 voiceGrid.innerHTML = '';
-                if (!cards.length) {
-                    voiceGrid.appendChild(el('p', 'section-intro', 'No voice actor data found for this anime.'));
-                    return;
-                }
                 cards.slice(0, 8).forEach(function (c) { voiceGrid.appendChild(c); });
                 if (voiceIntro) voiceIntro.textContent = 'Voice actors (seiyuu) of "' + title + '"';
             })
             .catch(function () {
-                voiceGrid.innerHTML = '';
-                voiceGrid.appendChild(el('p', 'section-intro', 'Could not load voice actors. Check your internet and try again.'));
+                voiceGrid.innerHTML = defaultVoiceHTML;
+                if (voiceIntro) voiceIntro.textContent = defaultIntroText;
             });
     }
 
-    /* ==========================================================
-       2) SEARCH  (AniList API + fuzzy matching)
-       ========================================================== */
+    /* ===== Live Suggestion Styles ===== */
+    (function injectSuggestStyle() {
+        if (document.getElementById('anemriaSuggestStyle')) return;
+        var st = document.createElement('style');
+        st.id = 'anemriaSuggestStyle';
+        st.textContent =
+            '.anemria-suggest-box{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:999;' +
+            'background:#17132b;border:1px solid rgba(255,255,255,0.16);border-radius:12px;' +
+            'box-shadow:0 14px 32px rgba(0,0,0,0.45);max-height:320px;overflow-y:auto;text-align:left;}' +
+            '.anemria-suggest-item{display:flex;align-items:center;gap:10px;padding:9px 12px;cursor:pointer;' +
+            'border-bottom:1px solid rgba(255,255,255,0.06);color:#fff;font-size:13px;}' +
+            '.anemria-suggest-item:last-child{border-bottom:none;}' +
+            '.anemria-suggest-item:hover,.anemria-suggest-item.active{background:rgba(124,92,255,0.28);}' +
+            '.anemria-suggest-thumb{width:34px;height:46px;border-radius:6px;object-fit:cover;flex-shrink:0;' +
+            'background:rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;}' +
+            '.anemria-suggest-meta{display:flex;flex-direction:column;min-width:0;flex:1;}' +
+            '.anemria-suggest-title{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+            '.anemria-suggest-sub{font-size:11px;opacity:0.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+            '.anemria-suggest-empty{padding:10px 12px;font-size:12px;opacity:0.8;color:#fff;}';
+        document.head.appendChild(st);
+    })();
+
     var searchInput = $('#searchInput');
     var searchBtn = $('#searchBtn');
     var heroSection = $('#home');
 
-    // Category words -> AniList genre
     var GENRE_MAP = {
         'thriller': 'Thriller',
         'psychological': 'Psychological',
@@ -280,7 +305,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return anilist(SEARCH_QUERY, vars).then(function (data) { return data.Page; });
     }
 
-    // The results section (created by JS, no HTML change needed)
     var resultsSection = null;
     var resultsGrid = null;
     var resultsTitle = null;
@@ -297,7 +321,9 @@ document.addEventListener('DOMContentLoaded', function () {
         container.appendChild(resultsGrid);
         resultsSection.appendChild(container);
 
-        heroSection.parentNode.insertBefore(resultsSection, heroSection.nextSibling);
+        if (heroSection && heroSection.parentNode) {
+            heroSection.parentNode.insertBefore(resultsSection, heroSection.nextSibling);
+        }
     }
 
     function makeAnimeCard(anime) {
@@ -310,7 +336,7 @@ document.addEventListener('DOMContentLoaded', function () {
             img.src = anime.coverImage.large;
             img.alt = title;
             img.loading = 'lazy';
-            img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;';
+            img.onerror = function () { img.remove(); avatar.textContent = initials(title); };
             avatar.appendChild(img);
         } else {
             avatar.textContent = initials(title);
@@ -331,7 +357,7 @@ document.addEventListener('DOMContentLoaded', function () {
         btn.type = 'button';
         btn.style.marginTop = '14px';
         btn.addEventListener('click', function () {
-            track(categoryFromGenres(anime.genres));   // count this click in the charts
+            track(categoryFromGenres(anime.genres));
             loadVoices(anime.id);
             var voices = $('#voices');
             if (voices) voices.scrollIntoView({ behavior: 'smooth' });
@@ -341,14 +367,10 @@ document.addEventListener('DOMContentLoaded', function () {
         return card;
     }
 
-    /* ---------- Fuzzy search helpers ---------- */
-
-    // Lowercase, remove symbols, collapse extra spaces
     function normalize(s) {
-        return s.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        return String(s || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
     }
 
-    // Levenshtein distance (number of edits between two strings)
     function distance(a, b) {
         var row = [], i, j;
         for (j = 0; j <= b.length; j++) row[j] = j;
@@ -368,7 +390,6 @@ document.addEventListener('DOMContentLoaded', function () {
         return row[b.length];
     }
 
-    // Lower score = better match
     function matchScore(query, anime) {
         var names = [anime.title.english, anime.title.romaji].concat(anime.synonyms || []);
         var best = Infinity;
@@ -376,7 +397,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (!name) return;
             var n = normalize(name);
             var d1 = distance(query, n);
-            var d2 = distance(query, n.slice(0, query.length)); // compare with the start of the title
+            var d2 = distance(query, n.slice(0, query.length));
             best = Math.min(best, d1, d2);
         });
         return best;
@@ -385,11 +406,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function smartSearch(text) {
         var q = normalize(text);
 
-        // 1) Normal search first (AniList search is already case-insensitive)
         return fetchPage({ search: q, page: 1, sort: ['SEARCH_MATCH'] }).then(function (page) {
             if (page.media.length) return page.media;
 
-            // 2) Nothing found -> try each word and short prefixes (handles typos)
             var tries = q.split(' ').filter(function (w) { return w.length >= 3; });
             [4, 5, 6].forEach(function (n) { if (q.length > n) tries.push(q.slice(0, n)); });
 
@@ -405,12 +424,30 @@ document.addEventListener('DOMContentLoaded', function () {
                     });
                 });
                 merged.sort(function (a, b) { return matchScore(q, a) - matchScore(q, b); });
-                return merged.slice(0, 24);
+                return merged.slice(0, 12);
             });
         });
     }
 
-    function runSearch(rawText) {
+    function fallbackFilter(rawText) {
+        var qLower = String(rawText || '').trim().toLowerCase();
+        return FALLBACK_ANIME.filter(function (a) {
+            var hay = ((a.title.english || '') + ' ' + (a.title.romaji || '') + ' ' + (a.genres || []).join(' ')).toLowerCase();
+            return hay.indexOf(qLower) !== -1;
+        });
+    }
+
+    function renderSearchResultsList(list, rawText, genre) {
+        resultsGrid.innerHTML = '';
+        if (!list.length) {
+            resultsGrid.appendChild(el('p', 'section-intro', 'No anime found. Try a different name.'));
+            return;
+        }
+        list.slice(0, 16).forEach(function (a) { resultsGrid.appendChild(makeAnimeCard(a)); });
+        track(genre ? categoryFromGenres([genre]) : categoryFromGenres(list[0].genres));
+    }
+
+    function runSearch(rawText, preloadedAnime) {
         var text = (rawText || '').trim();
         if (!text) {
             if (searchInput) searchInput.focus();
@@ -420,39 +457,222 @@ document.addEventListener('DOMContentLoaded', function () {
         ensureResultsSection();
         resultsTitle.textContent = 'Results for "' + text + '"';
         resultsGrid.innerHTML = '';
-        resultsGrid.appendChild(el('p', 'section-intro', 'Searching...'));
         resultsSection.scrollIntoView({ behavior: 'smooth' });
 
-        // If the text matches a category, search by genre; otherwise by title
         var genre = GENRE_MAP[text.toLowerCase()];
+
+        if (Array.isArray(preloadedAnime) && preloadedAnime.length) {
+            renderSearchResultsList(preloadedAnime, text, genre);
+            return;
+        }
+
+        resultsGrid.appendChild(el('p', 'section-intro', 'Searching...'));
+
         var request = genre
             ? fetchPage({ genre: genre, page: 1, sort: ['POPULARITY_DESC'] }).then(function (p) { return p.media; })
             : smartSearch(text);
 
         request
             .then(function (list) {
-                resultsGrid.innerHTML = '';
-                if (!list.length) {
-                    resultsGrid.appendChild(el('p', 'section-intro', 'No anime found. Try a different name.'));
-                    return;
-                }
-                list.forEach(function (a) { resultsGrid.appendChild(makeAnimeCard(a)); });
-
-                // Count this search: by genre if it was a category, otherwise by the top result's genres
-                track(genre ? categoryFromGenres([genre]) : categoryFromGenres(list[0].genres));
+                renderSearchResultsList(list, text, genre);
             })
             .catch(function () {
-                resultsGrid.innerHTML = '';
-                resultsGrid.appendChild(el('p', 'section-intro', 'Search failed. Check your internet and try again.'));
+                var matches = fallbackFilter(text);
+                renderSearchResultsList(matches.length ? matches : FALLBACK_ANIME, text, genre);
             });
     }
 
-    if (searchBtn) searchBtn.addEventListener('click', function () { runSearch(searchInput.value); });
-    if (searchInput) searchInput.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter') runSearch(searchInput.value);
-    });
+    /* ===== Live Suggestions Dropdown on #searchInput ===== */
+    var suggestBox = null;
+    var suggestDebounce = null;
+    var suggestToken = 0;
+    var suggestActiveIdx = -1;
+    var currentSuggestions = [];
 
-    /* ---------- Category cards: click to search that genre ---------- */
+    function hideSuggestions() {
+        if (suggestBox) suggestBox.hidden = true;
+        suggestActiveIdx = -1;
+    }
+
+    function ensureSuggestBox() {
+        if (!searchInput) return null;
+        if (!suggestBox) {
+            var parent = searchInput.parentElement;
+            if (parent && getComputedStyle(parent).position === 'static') {
+                parent.style.position = 'relative';
+            }
+            suggestBox = el('div', 'anemria-suggest-box');
+            suggestBox.hidden = true;
+            if (parent) parent.appendChild(suggestBox);
+        }
+        return suggestBox;
+    }
+
+    function renderSuggestions(items, rawText) {
+        var box = ensureSuggestBox();
+        if (!box) return;
+        currentSuggestions = items.slice(0, 7);
+        suggestActiveIdx = -1;
+        box.innerHTML = '';
+
+        if (!currentSuggestions.length) {
+            var fb = fallbackFilter(rawText).slice(0, 5);
+            if (!fb.length) {
+                box.appendChild(el('div', 'anemria-suggest-empty', 'No matching anime suggestions'));
+                box.hidden = false;
+                return;
+            }
+            currentSuggestions = fb;
+        }
+
+        currentSuggestions.forEach(function (anime, idx) {
+            var title = anime.title.english || anime.title.romaji;
+            var romaji = anime.title.romaji && anime.title.romaji.toLowerCase() !== title.toLowerCase() ? anime.title.romaji : '';
+            var sub = [romaji, (anime.genres || []).slice(0, 2).join(', '), anime.averageScore ? '★ ' + (anime.averageScore / 10).toFixed(1) : ''].filter(Boolean).join(' · ');
+
+            var row = el('div', 'anemria-suggest-item');
+            row.setAttribute('role', 'option');
+
+            var thumb = el('div', 'anemria-suggest-thumb');
+            if (anime.coverImage && anime.coverImage.large) {
+                var im = document.createElement('img');
+                im.src = anime.coverImage.large;
+                im.alt = title;
+                im.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:6px;';
+                im.onerror = function () { im.remove(); thumb.textContent = initials(title); };
+                thumb.appendChild(im);
+            } else {
+                thumb.textContent = initials(title);
+            }
+
+            var meta = el('div', 'anemria-suggest-meta');
+            meta.appendChild(el('span', 'anemria-suggest-title', title));
+            meta.appendChild(el('span', 'anemria-suggest-sub', sub));
+
+            row.appendChild(thumb);
+            row.appendChild(meta);
+
+            row.addEventListener('mousedown', function (e) {
+                e.preventDefault();
+                searchInput.value = title;
+                hideSuggestions();
+                runSearch(title, [anime]);
+            });
+
+            row.addEventListener('mouseenter', function () {
+                suggestActiveIdx = idx;
+                highlightSuggestion();
+            });
+
+            box.appendChild(row);
+        });
+
+        box.hidden = false;
+    }
+
+    function highlightSuggestion() {
+        if (!suggestBox) return;
+        var rows = $$('.anemria-suggest-item', suggestBox);
+        rows.forEach(function (r, i) {
+            r.classList.toggle('active', i === suggestActiveIdx);
+        });
+    }
+
+    function fetchLiveSuggestions(rawText) {
+        var q = String(rawText || '').trim();
+        var qLower = q.toLowerCase();
+        if (!qLower) {
+            hideSuggestions();
+            return;
+        }
+
+        var localMatches = fallbackFilter(qLower);
+        if (GENRE_MAP[qLower]) {
+            fetchPage({ genre: GENRE_MAP[qLower], page: 1, sort: ['POPULARITY_DESC'] })
+                .then(function (p) { renderSuggestions((p && p.media) || localMatches, q); })
+                .catch(function () { renderSuggestions(localMatches, q); });
+            return;
+        }
+
+        var token = ++suggestToken;
+        renderSuggestions(localMatches, q);
+
+        if (q.length >= 2) {
+            fetchPage({ search: qLower, page: 1, sort: ['SEARCH_MATCH'] })
+                .then(function (p) {
+                    if (token !== suggestToken) return;
+                    var apiList = (p && Array.isArray(p.media)) ? p.media : [];
+                    var merged = [];
+                    var seen = {};
+                    apiList.concat(localMatches).forEach(function (item) {
+                        var key = item.id || (item.title.english || item.title.romaji).toLowerCase();
+                        if (!seen[key]) { seen[key] = true; merged.push(item); }
+                    });
+                    renderSuggestions(merged, q);
+                })
+                .catch(function () {});
+        }
+    }
+
+    if (searchBtn) {
+        searchBtn.addEventListener('click', function () {
+            hideSuggestions();
+            runSearch(searchInput ? searchInput.value : '');
+        });
+    }
+
+    if (searchInput) {
+        searchInput.addEventListener('input', function () {
+            clearTimeout(suggestDebounce);
+            var val = searchInput.value;
+            if (!val.trim()) {
+                suggestToken++;
+                hideSuggestions();
+                return;
+            }
+            suggestDebounce = setTimeout(function () {
+                fetchLiveSuggestions(val);
+            }, 220);
+        });
+
+        searchInput.addEventListener('focus', function () {
+            if (searchInput.value.trim()) fetchLiveSuggestions(searchInput.value);
+        });
+
+        searchInput.addEventListener('keydown', function (e) {
+            var rows = suggestBox && !suggestBox.hidden ? $$('.anemria-suggest-item', suggestBox) : [];
+            if (e.key === 'ArrowDown' && rows.length) {
+                e.preventDefault();
+                suggestActiveIdx = (suggestActiveIdx + 1) % rows.length;
+                highlightSuggestion();
+            } else if (e.key === 'ArrowUp' && rows.length) {
+                e.preventDefault();
+                suggestActiveIdx = (suggestActiveIdx - 1 + rows.length) % rows.length;
+                highlightSuggestion();
+            } else if (e.key === 'Escape') {
+                hideSuggestions();
+            } else if (e.key === 'Enter') {
+                if (suggestActiveIdx >= 0 && currentSuggestions[suggestActiveIdx]) {
+                    e.preventDefault();
+                    var picked = currentSuggestions[suggestActiveIdx];
+                    var pickedTitle = picked.title.english || picked.title.romaji;
+                    searchInput.value = pickedTitle;
+                    hideSuggestions();
+                    runSearch(pickedTitle, [picked]);
+                } else {
+                    hideSuggestions();
+                    runSearch(searchInput.value);
+                }
+            }
+        });
+
+        document.addEventListener('click', function (e) {
+            if (suggestBox && !suggestBox.contains(e.target) && e.target !== searchInput) {
+                hideSuggestions();
+            }
+        });
+    }
+
     var CATEGORY_GENRES = ['Psychological', 'Fantasy', 'Slice of Life', 'Sci-Fi'];
     $$('.category-grid li').forEach(function (li, i) {
         li.style.cursor = 'pointer';
@@ -460,6 +680,7 @@ document.addEventListener('DOMContentLoaded', function () {
         li.setAttribute('role', 'button');
         function go() {
             if (searchInput) searchInput.value = CATEGORY_GENRES[i];
+            hideSuggestions();
             runSearch(CATEGORY_GENRES[i]);
         }
         li.addEventListener('click', go);
@@ -468,12 +689,17 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    /* ==========================================================
-       BROWSE ALL ANIME  (pagination + Load More)
-       ========================================================== */
     var browseGrid = $('#browseGrid');
     var loadMoreBtn = $('#loadMoreBtn');
     var browsePage = 0;
+
+    function renderBrowse(items) {
+        if (!browseGrid) return;
+        browseGrid.innerHTML = '';
+        items.slice(0, 12).forEach(function (a) { browseGrid.appendChild(makeAnimeCard(a)); });
+    }
+
+    renderBrowse(FALLBACK_ANIME);
 
     function loadBrowse() {
         if (!browseGrid || !loadMoreBtn) return;
@@ -483,24 +709,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
         fetchPage({ page: browsePage, sort: ['POPULARITY_DESC'] })
             .then(function (page) {
-                page.media.forEach(function (a) { browseGrid.appendChild(makeAnimeCard(a)); });
+                var items = (page && Array.isArray(page.media)) ? page.media.slice(0, 12) : [];
+                renderBrowse(items.length ? items : FALLBACK_ANIME);
                 loadMoreBtn.disabled = false;
                 loadMoreBtn.textContent = 'Load More';
-                if (!page.pageInfo.hasNextPage) loadMoreBtn.style.display = 'none';
+                if (page && page.pageInfo && page.pageInfo.hasNextPage === false) {
+                    loadMoreBtn.style.display = 'none';
+                }
             })
             .catch(function () {
-                browsePage--;
+                renderBrowse(FALLBACK_ANIME);
                 loadMoreBtn.disabled = false;
-                loadMoreBtn.textContent = 'Retry';
+                loadMoreBtn.textContent = 'Load More';
             });
     }
 
     if (loadMoreBtn) loadMoreBtn.addEventListener('click', loadBrowse);
-    loadBrowse(); // load the first page when the site opens
+    loadBrowse();
 
-    /* ==========================================================
-       3) SUBTITLE LANGUAGE BUTTONS
-       ========================================================== */
     var langButtons = $$('.lang-btn');
     var langNote = $('.subtitle-panel .note');
     var langNotes = {
@@ -517,109 +743,98 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    /* ==========================================================
-       4) POLLS  (vote + results, saved in localStorage)
-/* ==========================================================
-   4) HOME POLL PREVIEW (random community poll, read-only)
-   Voting and creating polls happen on community.html
-   ========================================================== */
-var COMMUNITY_KEY = 'anemria_community_v1';   // same key as community.js
-var ROTATE_MS = 8000;                          // change poll every 8 seconds
+    var COMMUNITY_KEY = 'anemria_community_v1';
+    var ROTATE_MS = 8000;
 
-// Used only if the user has never opened the Community Hub yet
-// (ids match seedPolls() in community.js, so the links still work)
-var FALLBACK_POLLS = [
-    { id: 's0', type: 'Shonen',  q: 'Best shonen of all time?', opts: ['One Piece', 'Naruto', 'Bleach', 'Dragon Ball'], votes: {} },
-    { id: 's1', type: 'Romance', q: 'Best romance anime?', opts: ['Your Name', 'Toradora!', 'Kaguya-sama: Love Is War', 'Horimiya'], votes: {} },
-    { id: 's3', type: 'Sci-Fi',  q: 'Best sci-fi anime?', opts: ['Steins;Gate', 'Cowboy Bebop', 'Psycho-Pass', 'Ghost in the Shell'], votes: {} }
-];
+    var FALLBACK_POLLS = [
+        { id: 's0', type: 'Shonen',  q: 'Best shonen of all time?', opts: ['One Piece', 'Naruto', 'Bleach', 'Dragon Ball'], votes: {} },
+        { id: 's1', type: 'Romance', q: 'Best romance anime?', opts: ['Your Name', 'Toradora!', 'Kaguya-sama: Love Is War', 'Horimiya'], votes: {} },
+        { id: 's3', type: 'Sci-Fi',  q: 'Best sci-fi anime?', opts: ['Steins;Gate', 'Cowboy Bebop', 'Psycho-Pass', 'Ghost in the Shell'], votes: {} }
+    ];
 
-var homePollId = null;
-var homePollTimer = null;
+    var homePollId = null;
+    var homePollTimer = null;
 
-function getCommunityPolls() {
-    var db = loadLocal(COMMUNITY_KEY);
-    return (db && db.polls && db.polls.length) ? db.polls : FALLBACK_POLLS;
-}
+    function getCommunityPolls() {
+        var db = loadLocal(COMMUNITY_KEY);
+        return (db && db.polls && db.polls.length) ? db.polls : FALLBACK_POLLS;
+    }
 
-function pickRandomPoll(polls) {
-    // avoid showing the same poll twice in a row
-    var pool = polls.filter(function (p) { return p.id !== homePollId; });
-    if (!pool.length) pool = polls;
-    return pool[Math.floor(Math.random() * pool.length)];
-}
-function renderHomePoll() {
-    var card = $('#homePoll');
-    if (!card) return;
+    function pickRandomPoll(polls) {
+        var pool = polls.filter(function (p) { return p.id !== homePollId; });
+        if (!pool.length) pool = polls;
+        return pool[Math.floor(Math.random() * pool.length)];
+    }
 
-    // pehle fade out, phir content badlo, phir fade in
-    card.classList.add('is-fading');
-    setTimeout(function () {
-        drawHomePoll();
-        card.classList.remove('is-fading');
-    }, 300);
-}
+    function renderHomePoll() {
+        var card = $('#homePoll');
+        if (!card) return;
 
-function drawHomePoll() {
-    var poll = pickRandomPoll(getCommunityPolls());
-    homePollId = poll.id;
+        card.classList.add('is-fading');
+        setTimeout(function () {
+            drawHomePoll();
+            card.classList.remove('is-fading');
+        }, 300);
+    }
 
-    var link = 'community.html#poll=' + encodeURIComponent(poll.id);
+    function drawHomePoll() {
+        var poll = pickRandomPoll(getCommunityPolls());
+        homePollId = poll.id;
 
-    // votes = { username: optionIndex }
-    var voters = Object.keys(poll.votes || {});
-    var total = voters.length;
+        var link = 'community.html#poll=' + encodeURIComponent(poll.id);
+        var voters = Object.keys(poll.votes || {});
+        var total = voters.length;
 
-    $('#homePollTag').textContent = poll.type;
-    $('#homePollQ').textContent = poll.q;
+        if ($('#homePollTag')) $('#homePollTag').textContent = poll.type;
+        if ($('#homePollQ')) $('#homePollQ').textContent = poll.q;
 
-    var box = $('#homePollOpts');
-    box.innerHTML = '';
-    poll.opts.forEach(function (text, i) {
-        var count = voters.filter(function (u) { return poll.votes[u] === i; }).length;
-        var percent = total ? Math.round((count / total) * 100) : 0;
+        var box = $('#homePollOpts');
+        if (box) {
+            box.innerHTML = '';
+            poll.opts.forEach(function (text, i) {
+                var count = voters.filter(function (u) { return poll.votes[u] === i; }).length;
+                var percent = total ? Math.round((count / total) * 100) : 0;
 
-        var row = el('a', 'poll-option poll-link');
-        row.href = link;                       // click on option -> same poll in Community Hub
-        var top = el('div', 'bar-label');
-        top.appendChild(el('span', '', text));
-        top.appendChild(el('b', '', percent + '%'));
-        var barTrack = el('div', 'bar-track');
-        var fill = el('div', 'bar-fill');
-        fill.style.setProperty('--value', percent);
-        barTrack.appendChild(fill);
-        row.appendChild(top);
-        row.appendChild(barTrack);
-        box.appendChild(row);
-    });
+                var row = el('a', 'poll-option poll-link');
+                row.href = link;
+                var top = el('div', 'bar-label');
+                top.appendChild(el('span', '', text));
+                top.appendChild(el('b', '', percent + '%'));
+                var barTrack = el('div', 'bar-track');
+                var fill = el('div', 'bar-fill');
+                fill.style.setProperty('--value', percent);
+                barTrack.appendChild(fill);
+                row.appendChild(top);
+                row.appendChild(barTrack);
+                box.appendChild(row);
+            });
+        }
 
-    $('#homePollMeta').textContent = total + (total === 1 ? ' vote' : ' votes') + ' • Log in to vote in the Community Hub';
-    $('#homePollGo').href = link;
-}
+        if ($('#homePollMeta')) {
+            $('#homePollMeta').textContent = total + (total === 1 ? ' vote' : ' votes') + ' • Log in to vote in the Community Hub';
+        }
+        if ($('#homePollGo')) $('#homePollGo').href = link;
+    }
 
-function startHomePoll() {
-    var card = $('#homePoll');
-    if (!card) return;
-    renderHomePoll();
-    homePollTimer = setInterval(renderHomePoll, ROTATE_MS);
-
-    // pause while the user hovers, so the poll doesn't change under the cursor
-    card.addEventListener('mouseenter', function () { clearInterval(homePollTimer); });
-    card.addEventListener('mouseleave', function () {
-        clearInterval(homePollTimer);
+    function startHomePoll() {
+        var card = $('#homePoll');
+        if (!card) return;
+        renderHomePoll();
         homePollTimer = setInterval(renderHomePoll, ROTATE_MS);
-    });
-}
-startHomePoll();
-        /* ==========================================================
-       5) RANDOM CHARACTER CHAT -> redirects to anime-chat.html
-       ========================================================== */
+
+        card.addEventListener('mouseenter', function () { clearInterval(homePollTimer); });
+        card.addEventListener('mouseleave', function () {
+            clearInterval(homePollTimer);
+            homePollTimer = setInterval(renderHomePoll, ROTATE_MS);
+        });
+    }
+    startHomePoll();
+
     var chatWindow = $('#chatWindow');
     var chatInput = $('#chatInput');
     var chatSend = $('#chatSend');
     var chatTitle = $('#chatTitle');
 
-    // ids chat.js ke CHARS se match karte hain
     var CHAT_CHARS = [
         { id: 'light',  name: 'Light Yagami',     hi: 'Hello, I’m Light Yagami. What’s on your mind today?' },
         { id: 'naruto', name: 'Naruto Uzumaki',   hi: 'Hey! I’m Naruto Uzumaki, future Hokage! What’s up, my friend?' },
@@ -647,30 +862,17 @@ startHomePoll();
         });
     }
 
-    /* ==========================================================
-       6) JOIN (group chat) & SEND REQUEST buttons
-       ========================================================== */
-    function toggleButton(btn, offText, onText, onActivate) {
-        btn.addEventListener('click', function () {
-            var done = btn.classList.toggle('is-done');
-            btn.textContent = done ? onText : offText;
-            if (done && onActivate) onActivate();   // count only when turned ON
-        });
-    }
-
-    var CARD_CATS = ['psych', 'fantasy', 'slice'];   // same order as the cards in the HTML
-
-    $$('.group-list .btn').forEach(function (btn, i) {
-        toggleButton(btn, 'Join', 'Joined ✓', function () { track(CARD_CATS[i]); });
-    });
-     /* ---------- Real fans (users who voted in Community polls) ---------- */
-    var ME_KEY = 'anemria_me', PENDING_KEY = 'anemria_pending';
+    var FAN_ROTATE_MS = 4500;
+    var existingFans = [];
+    var activeFanIdx = 0;
+    var fanRotateTimer = null;
 
     function fillAvatar(node, name, dp) {
         node.textContent = '';
         if (dp) {
             var im = document.createElement('img');
-            im.src = dp; im.alt = '';
+            im.src = dp;
+            im.alt = name || '';
             im.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;';
             node.appendChild(im);
         } else {
@@ -678,84 +880,106 @@ startHomePoll();
         }
     }
 
-    function renderFans() {
+    function renderSingleFan() {
         var grid = $('#fansGrid');
         if (!grid) return;
-        var db = loadLocal(COMMUNITY_KEY) || { users: {}, polls: [], requests: [], friends: [] };
-        var me = sessionStorage.getItem(ME_KEY);
-        var seen = {}, fans = [];
 
-        (db.polls || []).forEach(function (p) {
-            Object.keys(p.votes || {}).forEach(function (u) {
-                if (u === me || seen[u] || !db.users[u]) return;
-                seen[u] = true;
-                fans.push({ key: u, name: db.users[u].name, dp: db.users[u].dp, anime: p.opts[p.votes[u]] });
-            });
-        });
+        var me = getCurrentUser();
+        var filtered = existingFans.filter(function (u) { return !isSameUser(u, me); });
 
         grid.innerHTML = '';
-        if (!fans.length) {
-            grid.appendChild(el('p', 'section-intro', 'No fans yet. Vote in a Community poll to appear here.'));
+        if (!filtered.length) {
+            grid.appendChild(el('p', 'section-intro', me
+                ? 'No other existing users found right now.'
+                : 'Log in to see existing community members.'));
             return;
         }
 
-        fans.slice(0, 6).forEach(function (f) {
-            var card = el('div', 'user-card');
-            var av = el('div', 'user-avatar');
-            fillAvatar(av, f.name, f.dp);
-            card.appendChild(av);
-            card.appendChild(el('h3', '', f.name));
+        if (activeFanIdx >= filtered.length) activeFanIdx = 0;
+        var f = filtered[activeFanIdx];
+        var uid = String(f._id || f.id || '');
+        var name = f.username || 'Member';
+        var anime = f.favoriteAnime || f.bio || 'Anime';
 
-            var p = document.createElement('p');
-            p.appendChild(el('span', 'status online'));
-            p.appendChild(document.createTextNode(' Loves ' + f.anime));
-            card.appendChild(p);
+        var card = el('div', 'user-card');
+        card.style.cssText = 'max-width:520px;width:100%;margin:0 auto;';
 
-            var btn = el('button', 'btn small', 'Send Request');
-            btn.type = 'button';
+        var av = el('div', 'user-avatar');
+        fillAvatar(av, name, f.profilePicture || '');
+        card.appendChild(av);
+        card.appendChild(el('h3', '', name));
 
-            var pk = [me, f.key].sort().join('|');
-            if (me && (db.friends || []).indexOf(pk) !== -1) {
-                btn.textContent = 'Friends ✓'; btn.disabled = true;
-            } else if (me && (db.requests || []).some(function (r) { return r.from === me && r.to === f.key; })) {
-                btn.textContent = 'Request Sent ✓'; btn.disabled = true;
+        var p = document.createElement('p');
+        p.appendChild(el('span', 'status online'));
+        p.appendChild(document.createTextNode(' Loves ' + anime));
+        card.appendChild(p);
+
+        var btn = el('button', 'btn small', 'Send Request');
+        btn.type = 'button';
+        btn.addEventListener('click', function () {
+            if (uid) {
+                sessionStorage.setItem(PENDING_KEY, JSON.stringify({ to: uid, anime: anime }));
             }
-
-            btn.addEventListener('click', function () {
-                var meNow = sessionStorage.getItem(ME_KEY);
-                if (!meNow) {   // not logged in -> login first, request is sent after login
-                    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ to: f.key, anime: f.anime }));
-                    location.href = 'community.html#login';
-                    return;
-                }
-                var d = loadLocal(COMMUNITY_KEY);
-                d.requests = d.requests || [];
-                d.requests.push({ from: meNow, to: f.key, anime: f.anime });
-                saveLocal(COMMUNITY_KEY, d);
-                location.href = 'community.html#friends';
-            });
-
-            card.appendChild(btn);
-            grid.appendChild(card);
+            location.href = 'community.html#friends';
         });
-    }
-    renderFans();
 
-    /* ---------- Profile chip in header ---------- */
+        card.appendChild(btn);
+        grid.appendChild(card);
+    }
+
+    function startFanRotation() {
+        clearInterval(fanRotateTimer);
+        fanRotateTimer = setInterval(function () {
+            var me = getCurrentUser();
+            var filtered = existingFans.filter(function (u) { return !isSameUser(u, me); });
+            if (filtered.length <= 1) return;
+            activeFanIdx = (activeFanIdx + 1) % filtered.length;
+            renderSingleFan();
+        }, FAN_ROTATE_MS);
+    }
+
+    function loadExistingFans() {
+        var grid = $('#fansGrid');
+        if (!grid) return;
+
+        var token = null;
+        try { token = localStorage.getItem(TOKEN_KEY); } catch (e) {}
+
+        if (!token || typeof apiRequest !== 'function') {
+            existingFans = [];
+            renderSingleFan();
+            return;
+        }
+
+        apiRequest('/friends/discover')
+            .then(function (res) {
+                var list = (res && Array.isArray(res.users)) ? res.users : [];
+                existingFans = list.filter(function (u) {
+                    return u && (u._id || u.id) && u.username;
+                });
+                renderSingleFan();
+                startFanRotation();
+            })
+            .catch(function () {
+                existingFans = [];
+                renderSingleFan();
+            });
+    }
+
+    loadExistingFans();
+    window.addEventListener('storage', function () {
+        renderSingleFan();
+    });
+
     (function () {
-        var box = $('#profileBox'), meKey = sessionStorage.getItem(ME_KEY);
-        if (!box || !meKey) return;
-        var db = loadLocal(COMMUNITY_KEY), u = db && db.users && db.users[meKey];
-        if (!u) return;
-        fillAvatar($('#hdAv'), u.name, u.dp);
-        $('#hdName').textContent = u.name;
+        var box = $('#profileBox');
+        var me = getCurrentUser();
+        if (!box || !me) return;
+        fillAvatar($('#hdAv'), me.username, me.profilePicture || '');
+        if ($('#hdName')) $('#hdName').textContent = me.username;
         box.hidden = false;
     })();
 
-    /* ==========================================================
-       7) Load default voices (Death Note) from the API on page open.
-          If the API fails, the original HTML cards stay in place.
-       ========================================================== */
     if (voiceGrid) {
         anilist(
             'query { Media(search: "Death Note", type: ANIME) { id } }'
@@ -766,9 +990,7 @@ startHomePoll();
             if (voiceIntro) voiceIntro.textContent = defaultIntroText;
         });
     }
-    /* ==========================================================
-       STORY SPOTLIGHT (random anime -> anime-list.html#story=ID)
-       ========================================================== */
+
     var SPOT_QUERY =
         'query ($page: Int) {' +
         '  Page(page: $page, perPage: 4) {' +
@@ -778,51 +1000,59 @@ startHomePoll();
         '  }' +
         '}';
 
-    function loadSpotlight() {
+    function renderSpotlight(items) {
         var grid = $('#spotlightGrid');
         if (!grid) return;
         grid.innerHTML = '';
-        grid.appendChild(el('p', 'section-intro', 'Loading...'));
+        items.slice(0, 4).forEach(function (a) {
+            var title = a.title.english || a.title.romaji;
+            var card = el('div', 'voice-card spot-card');
 
-        var randomPage = Math.floor(Math.random() * 100) + 1;   // top ~300 anime
-        anilist(SPOT_QUERY, { page: randomPage }).then(function (data) {
-            grid.innerHTML = '';
-            data.Page.media.forEach(function (a) {
-                var title = a.title.english || a.title.romaji;
-                var card = el('div', 'voice-card spot-card');
+            var av = el('div', 'voice-avatar');
+            if (a.coverImage && a.coverImage.large) {
+                var img = document.createElement('img');
+                img.src = a.coverImage.large; img.alt = title; img.loading = 'lazy';
+                img.onerror = function () { img.remove(); av.textContent = initials(title); };
+                av.appendChild(img);
+            } else {
+                av.textContent = initials(title);
+            }
+            card.appendChild(av);
+            card.appendChild(el('h3', '', title));
+            card.appendChild(el('p', '', a.genres.slice(0, 3).join(' • ') +
+                (a.averageScore ? ' • ' + a.averageScore + '/100' : '')));
 
-                var av = el('div', 'voice-avatar');
-                if (a.coverImage && a.coverImage.large) {
-                    var img = document.createElement('img');
-                    img.src = a.coverImage.large; img.alt = title; img.loading = 'lazy';
-                    av.appendChild(img);
-                } else {
-                    av.textContent = initials(title);
-                }
-                card.appendChild(av);
-                card.appendChild(el('h3', '', title));
-                card.appendChild(el('p', '', a.genres.slice(0, 3).join(' • ') +
-                    (a.averageScore ? ' • ' + a.averageScore + '/100' : '')));
+            var link = el('a', 'btn small', 'Read Story');
+            link.href = 'anime-list.html#story=anime-' + a.id;
+            card.appendChild(link);
 
-                var link = el('a', 'btn small', 'Read Story');
-                link.href = 'anime-list.html#story=anime-' + a.id;
-                card.appendChild(link);
-                var watch = el('a', 'btn small', 'Watch Trailer');
-watch.href = 'watch.html#watch=anime-' + a.id;
-card.appendChild(watch);
+            var watch = el('a', 'btn small', 'Watch Trailer');
+            watch.href = 'watch.html#watch=anime-' + a.id;
+            card.appendChild(watch);
 
-// poster par click bhi seedha watch page par le jaye
-av.style.cursor = 'pointer';
-av.addEventListener('click', function () {
-    location.href = 'watch.html#watch=anime-' + a.id;
-});
-                grid.appendChild(card);
+            av.style.cursor = 'pointer';
+            av.addEventListener('click', function () {
+                location.href = 'watch.html#watch=anime-' + a.id;
             });
-        }).catch(function () {
-            grid.innerHTML = '';
-            grid.appendChild(el('p', 'section-intro', 'Could not load stories. Check your internet.'));
+            grid.appendChild(card);
         });
     }
+
+    renderSpotlight(FALLBACK_ANIME.slice(0, 4));
+
+    function loadSpotlight() {
+        var grid = $('#spotlightGrid');
+        if (!grid) return;
+
+        var randomPage = Math.floor(Math.random() * 100) + 1;
+        anilist(SPOT_QUERY, { page: randomPage }).then(function (data) {
+            var items = (data && data.Page && Array.isArray(data.Page.media)) ? data.Page.media : [];
+            renderSpotlight(items.length ? items : FALLBACK_ANIME.slice(0, 4));
+        }).catch(function () {
+            renderSpotlight(FALLBACK_ANIME.slice(0, 4));
+        });
+    }
+
     var shuffleBtn = $('#spotlightShuffle');
     if (shuffleBtn) shuffleBtn.addEventListener('click', loadSpotlight);
     loadSpotlight();

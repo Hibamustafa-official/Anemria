@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Anemria Hub Anime Chat — chat with your favorite anime characters or get a guide for 1500+ anime.">
-    <title>Anime Chat - Anemria Hub</title>
+    <meta name="description" content="Anemria Anime Chat — chat with your favorite anime characters or get a guide for 1500+ anime.">
+    <title>Anime Chat - Anemria</title>
 
     <!-- Theme script (in head so the page doesn't flash on load) -->
     <script src="js/script.js"></script>
@@ -13,9 +13,180 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Poppins:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="css/style4.css?v=10">
+    <link rel="stylesheet" href="css/style4.css?v=23">
+    <link rel="icon" type="image/webp" href="images/Anemria%20logo.webp">
     <!-- Shared header (Home jaisa). Page ki CSS ke BAAD lagani hai -->
     <link rel="stylesheet" href="css/header.css">
+
+    <style>
+      .chat-act-btn {
+        background: var(--card-2);
+        color: var(--ink);
+        border: 1.5px solid color-mix(in srgb, var(--a) 45%, var(--line));
+        box-shadow: none;
+      }
+
+      .chat-act-btn.is-active,
+      .chat-act-btn[aria-pressed="true"] {
+        background: linear-gradient(135deg, var(--a), var(--b));
+        color: #fff;
+        border-color: transparent;
+        box-shadow: 0 6px 18px color-mix(in srgb, var(--a) 42%, transparent);
+      }
+
+      .chat-act-btn.new-chat-btn {
+        background: var(--a);
+        color: #fff;
+        border-color: transparent;
+        box-shadow: 0 6px 16px color-mix(in srgb, var(--a) 38%, transparent);
+      }
+
+      .chat-act-btn.new-chat-btn:hover {
+        background: linear-gradient(135deg, var(--a), var(--b));
+      }
+
+      .anemria-auth-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 9998;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: rgba(10, 6, 30, 0.65);
+        backdrop-filter: blur(5px);
+      }
+      .anemria-auth-backdrop[hidden] {
+        display: none;
+      }
+      .anemria-auth-card {
+        width: 100%;
+        max-width: 430px;
+        padding: 28px;
+        border-radius: 30px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(248, 244, 255, 0.94));
+        color: #1d1544;
+        border: 1px solid #e4d9fa;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+        font-family: "Quicksand", "Poppins", sans-serif;
+      }
+      [data-theme="dark"] .anemria-auth-card {
+        background: linear-gradient(165deg, #1b1348 0%, #140d38 100%);
+        color: #ffffff;
+        border-color: rgba(180, 160, 255, 0.25);
+      }
+      .anemria-auth-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        padding: 5px;
+        margin-bottom: 14px;
+        border-radius: 999px;
+        background: rgba(167, 139, 250, 0.14);
+        border: 1px solid rgba(180, 160, 255, 0.22);
+      }
+      .anemria-auth-tabs button {
+        padding: 10px 14px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        font-weight: 700;
+        font-size: 0.98rem;
+        color: inherit;
+        cursor: pointer;
+      }
+      .anemria-auth-tabs button[aria-pressed="true"] {
+        background: linear-gradient(135deg, #6366f1, #a855f7, #ec4899);
+        color: #fff;
+        box-shadow: 0 6px 16px rgba(139, 92, 246, 0.38);
+      }
+      .anemria-auth-hint {
+        margin: 0 0 14px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        opacity: 0.85;
+        text-align: center;
+      }
+      .anemria-auth-field {
+        display: block;
+        margin-bottom: 14px;
+        font-weight: 700;
+        font-size: 0.95rem;
+      }
+      .anemria-auth-field input {
+        width: 100%;
+        margin-top: 8px;
+        padding: 12px 16px;
+        border-radius: 14px;
+        border: 1.5px solid #d8cbf8;
+        background: #fff;
+        color: #1d1544;
+        font-weight: 600;
+        outline: none;
+      }
+      [data-theme="dark"] .anemria-auth-field input {
+        background: rgba(14, 10, 46, 0.82);
+        color: #fff;
+        border-color: rgba(180, 160, 255, 0.28);
+      }
+      .anemria-pw-wrap {
+        position: relative;
+        margin-top: 8px;
+      }
+      .anemria-pw-wrap input {
+        margin-top: 0;
+        padding-right: 42px;
+      }
+      .anemria-pw-eye {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: 0;
+        background: transparent;
+        color: inherit;
+        font-size: 16px;
+        cursor: pointer;
+        opacity: 0.85;
+      }
+      .anemria-auth-note {
+        min-height: 1.3em;
+        margin: 4px 0 12px;
+        font-size: 0.88rem;
+        color: #db2777;
+        font-weight: 700;
+      }
+      .anemria-auth-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        margin-top: 8px;
+      }
+      .anemria-auth-cancel {
+        padding: 10px 22px;
+        border-radius: 999px;
+        border: 1.5px solid #d8cbf8;
+        background: #fff;
+        color: #241b4b;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      [data-theme="dark"] .anemria-auth-cancel {
+        background: #17103d;
+        color: #e2dbff;
+        border-color: rgba(180, 160, 255, 0.28);
+      }
+      .anemria-auth-submit {
+        padding: 10px 26px;
+        border-radius: 999px;
+        border: 0;
+        background: linear-gradient(135deg, #6366f1, #a855f7, #ec4899);
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 0 6px 18px rgba(139, 92, 246, 0.38);
+      }
+    </style>
 </head>
 <body>
 
@@ -120,7 +291,7 @@
                 <article class="feature-card">
                     <div class="feature-icon">⚡</div>
                     <h3>Instant replies</h3>
-                    <p>No login and no setup. Open a card and the answers start right away.</p>
+                    <p>Chat right away anytime, and sign up or log in whenever you want to save your chat history.</p>
                 </article>
                 <article class="feature-card">
                     <div class="feature-icon">💬</div>
@@ -167,19 +338,19 @@
             <div class="faq-list">
                 <details>
                     <summary>Is this chat free?</summary>
-                    <p>Yes, it's completely free. No login or payment needed.</p>
+                    <p>Yes, it's completely free to chat. Logging in is only needed if you want to save your chats.</p>
                 </details>
                 <details>
                     <summary>How do the characters reply?</summary>
-                    <p>Each character has pre-written replies that match keywords in your message (like advice, power or sad).</p>
+                    <p>Characters reply through AI with their own personality and tone, and fall back to friendly replies if the connection is poor.</p>
                 </details>
                 <details>
                     <summary>Why isn't the anime list loading?</summary>
                     <p>The anime data comes from AniList, so you need an internet connection. Check your connection and refresh the page.</p>
                 </details>
                 <details>
-                    <summary>How do I add my own character?</summary>
-                    <p>Open <code>js/chat.js</code>, copy any block in the <code>CHARS</code> list and change the name, colors, emoji and replies.</p>
+                    <summary>How do I save my chats?</summary>
+                    <p>Click <strong>Saved chats</strong> or <strong>+ New chat</strong> to open Log in / Sign up if you aren't signed in yet, then your chats are saved to your profile.</p>
                 </details>
                 <details>
                     <summary>How do I switch dark or light mode?</summary>
@@ -190,22 +361,84 @@
 
     </main>
 
-    <!-- ================= CHAT SCREEN (full-screen overlay) ================= -->
+    <!-- ================= CHAT SCREEN (full-screen overlay with left/mobile sidebar) ================= -->
     <section id="chat" aria-label="Chat">
-        <div class="top">
-            <button class="back" id="back" type="button">← Back</button>
-            <div class="av" id="hAv"></div>
-            <div class="who"><b id="hName"></b><small id="hSub"></small></div>
+        <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+        <aside class="chat-sidebar" id="chatSidebar" aria-label="Saved chats">
+            <div class="sidebar-head">
+                <b>Saved chats</b>
+                <button class="sidebar-close" id="closeSidebar" type="button" aria-label="Close saved chats">✕</button>
+            </div>
+            <div class="sidebar-profile" id="sidebarProfile">
+                <span class="chat-profile-pill" id="chatUserBadge" hidden>
+                    <span class="chat-profile-av" id="chatUserAv"></span>
+                    <span id="chatUserName"></span>
+                </span>
+                <button class="saved-locked-btn" id="sidebarLoginBtn" type="button">Log in to save chats</button>
+            </div>
+            <div class="sidebar-list" id="savedList"></div>
+        </aside>
+
+        <div class="chat-main">
+            <div class="top">
+                <button class="back" id="back" type="button">← Back</button>
+                <div class="av" id="hAv"></div>
+                <div class="who"><b id="hName"></b><small id="hSub"></small></div>
+                <div class="chat-actions">
+                    <button class="chat-act-btn" id="savedToggle" type="button" aria-pressed="false" aria-expanded="false">Saved chats</button>
+                    <button class="chat-act-btn new-chat-btn" id="newChat" type="button">+ New chat</button>
+                </div>
+            </div>
+
+            <div class="msgs" id="msgs" aria-live="polite"></div>
+            <div id="note"></div>
+            <div class="quick" id="quick"></div>
+
+            <form class="send" id="form">
+                <input id="txt" placeholder="Type your message..." autocomplete="off" aria-label="Message">
+                <button type="submit">Send</button>
+            </form>
         </div>
 
-        <div class="msgs" id="msgs" aria-live="polite"></div>
-        <div id="note"></div>
-        <div class="quick" id="quick"></div>
+        <!-- Same Community Auth Modal right inside Chat (no page redirect) -->
+        <div class="anemria-auth-backdrop" id="chatAuthModal" hidden role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+            <div class="anemria-auth-card">
+                <div class="anemria-auth-tabs" role="tablist">
+                    <button type="button" id="authTabLogin" aria-pressed="true">Log in</button>
+                    <button type="button" id="authTabSignup" aria-pressed="false">Sign up</button>
+                </div>
 
-        <form class="send" id="form">
-            <input id="txt" placeholder="Type your message..." autocomplete="off" aria-label="Message">
-            <button type="submit">Send</button>
-        </form>
+                <p class="anemria-auth-hint" id="authModalHint">Please log in to view or save your chats.</p>
+
+                <form id="authModalForm">
+                    <label class="anemria-auth-field" id="authUsernameRow" hidden>
+                        Username
+                        <input id="authUsernameInput" type="text" maxlength="20" minlength="3" placeholder="Enter your username">
+                    </label>
+
+                    <label class="anemria-auth-field" id="authModalTitle">
+                        Email
+                        <input id="authEmailInput" type="email" placeholder="Enter your email" required autocomplete="email">
+                    </label>
+
+                    <label class="anemria-auth-field">
+                        Password
+                        <div class="anemria-pw-wrap">
+                            <input id="authPasswordInput" type="password" minlength="6" placeholder="Enter your password" required autocomplete="current-password">
+                            <button type="button" class="anemria-pw-eye" id="authTogglePass" aria-label="Show password" aria-pressed="false">&#128065;</button>
+                        </div>
+                    </label>
+
+                    <p class="anemria-auth-note" id="authModalNote"></p>
+
+                    <div class="anemria-auth-actions">
+                        <button type="button" class="anemria-auth-cancel" id="authModalCancel">Cancel</button>
+                        <button type="submit" class="anemria-auth-submit" id="authModalSubmit">Log in</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </section>
 
     <!-- ================= FOOTER ================= -->
@@ -235,9 +468,9 @@
                 </ul>
             </div>
         </div>
-        <p class="footer-copy">&copy; 2026 Anemria Hub. All Rights Reserved. Built with passion for global anime lovers.</p>
+        <p class="footer-copy">&copy; 2026 Anemria. All Rights Reserved. Built with passion for global anime lovers.</p>
     </footer>
 
-    <script src="js/chat.js?v=7"></script>
+    <script src="js/chat.js?v=110"></script>
 </body>
 </html>

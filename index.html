@@ -3,20 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Anemria Hub — anime stories, voice actors, streaming guides, polls, chat and community in one place.">
+    <meta name="description" content="Anemria — anime stories, voice actors, streaming guides, polls, chat and community in one place.">
     <title>Anemria — The Ultimate Anime Universe Hub</title>
 
-    <!-- Theme script: head mein taake page load par flash na aaye -->
     <script src="js/script.js"></script>
-    <script src="js/index.js"></script>
 
-    <!-- Google Fonts (ek hi link) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Poppins:wght@400;500;600;700;800&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 
     <link rel="stylesheet" href="css/style1.css">
-    <!-- Shared header ki styling (har page par yehi line lagani hai) -->
+    <link rel="icon" type="image/webp" href="images/Anemria%20logo.webp">
     <link rel="stylesheet" href="css/header.css">
 </head>
 <body>
@@ -80,7 +77,7 @@
                 <h2>Browse All Anime</h2>
                 <p class="section-intro">Explore the full catalog, sorted by popularity.</p>
                 <div class="voice-grid" id="browseGrid"></div>
-                <div style="text-align:center; margin-top:40px;">
+                <div class="section-cta">
                     <button type="button" class="btn" id="loadMoreBtn">Load More</button>
                 </div>
             </div>
@@ -209,7 +206,7 @@
                 <h2>Story Spotlight</h2>
                 <p class="section-intro">Random anime picked for you. Click one to read its full story.</p>
                 <div class="voice-grid" id="spotlightGrid"></div>
-                <div style="text-align:center; margin-top:40px;">
+                <div class="section-cta">
                     <button type="button" class="btn" id="spotlightShuffle">Shuffle</button>
                 </div>
             </div>
@@ -222,8 +219,6 @@
                 <p class="section-intro">A live poll from the community. Vote and create your own polls in the Community Hub.</p>
 
                 <div class="poll-layout">
-
-                    <!-- Random community poll (preview only, rotates automatically) -->
                     <div class="poll-card" id="homePoll">
                         <span class="poll-tag" id="homePollTag"></span>
                         <h3 id="homePollQ">Loading poll...</h3>
@@ -232,13 +227,11 @@
                         <a class="btn" id="homePollGo" href="community.html#polls">Vote in Community Hub</a>
                     </div>
 
-                    <!-- Create poll -> opens Community Hub -->
                     <div class="poll-card">
                         <h3>Create Your Own Poll</h3>
                         <p class="section-intro">Ask the community anything about anime. Your poll will be created in the Community Hub.</p>
                         <a class="btn" href="community.html#create">Create Poll</a>
                     </div>
-
                 </div>
             </div>
         </section>
@@ -303,8 +296,10 @@
 
     <!-- ================= FOOTER ================= -->
     <footer>
-        <p>&copy; 2026 Anemria Hub. All Rights Reserved. Built with passion for global anime lovers.</p>
+        <p>&copy; 2026 Anemria. All Rights Reserved. Built with passion for global anime lovers.</p>
     </footer>
 
+    <script src="js/api.js"></script>
+    <script src="js/index.js"></script>
 </body>
 </html>

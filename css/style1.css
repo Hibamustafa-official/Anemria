@@ -1,5 +1,5 @@
 /* ==========================================================
-   Anemria Hub — style1.css   |   "Candy Sakura" theme
+   Anemria — style1.css   |   "Candy Sakura" theme
    Headings: Fredoka  |  Body: Quicksand
    Poppins: ONLY header / nav / buttons
    Dark (default) + Light mode via [data-theme] on <html>
@@ -84,12 +84,13 @@
     --grad-rainbow: linear-gradient(90deg, #0ea5e9, #8b5cf6, #ec4899, #f59e0b);
     --grad-hero: linear-gradient(90deg, #2563eb, #7c3aed);
 
+    /* Soft mist only behind text so the night-sky anime scene stays rich & vivid */
     --hero-overlay:
-        linear-gradient(90deg, rgba(251, 247, 255, 0.93) 0%, rgba(251, 247, 255, 0.62) 40%, rgba(251, 247, 255, 0) 70%);
-    --hero-overlay-mobile: linear-gradient(to bottom, rgba(251, 247, 255, 0.88), rgba(251, 247, 255, 0.60));
+        linear-gradient(90deg, rgba(245, 239, 255, 0.72) 0%, rgba(245, 239, 255, 0.34) 42%, rgba(245, 239, 255, 0) 72%);
+    --hero-overlay-mobile: linear-gradient(to bottom, rgba(245, 239, 255, 0.78), rgba(245, 239, 255, 0.38));
     --hero-fade: #fbf7ff;
     --input-bg: rgba(255, 255, 255, 0.95);
-    --search-bg: rgba(255, 255, 255, 0.78);
+    --search-bg: rgba(255, 255, 255, 0.84);
     --shadow: 0 12px 30px rgba(110, 80, 200, 0.12);
     --orb-1: rgba(167, 139, 250, 0.28);
     --orb-2: rgba(244, 114, 182, 0.22);
@@ -112,9 +113,11 @@
 /* ---------- Reset & base ---------- */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; max-width: 100%; overflow-x: clip; }
 
 body {
+    max-width: 100%;
+    overflow-x: clip;
     font-family: "Quicksand", "Segoe UI", Arial, sans-serif;
     font-size: 1.05rem;
     font-weight: 600;
@@ -177,6 +180,10 @@ input:focus-visible {
     z-index: 0;
 }
 
+[data-theme="light"] .hero-bg {
+    filter: brightness(0.95) contrast(1.06) saturate(1.12);
+}
+
 .hero-overlay {
     position: absolute;
     inset: 0;
@@ -193,6 +200,10 @@ input:focus-visible {
     background:
         radial-gradient(620px 420px at 14% 45%, rgba(120, 90, 255, 0.20), transparent 70%),
         radial-gradient(520px 360px at 88% 25%, rgba(255, 95, 179, 0.14), transparent 70%);
+}
+
+[data-theme="light"] .hero-glow {
+    opacity: 0.45;
 }
 
 .hero-section::after {
@@ -224,7 +235,11 @@ input:focus-visible {
     margin-bottom: 24px;
 }
 
-[data-theme="light"] .hero-badge { color: #1565c0; }
+[data-theme="light"] .hero-badge {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(37, 99, 235, 0.45);
+    color: #1565c0;
+}
 
 .hero-title {
     font-family: "Fredoka", "Quicksand", sans-serif;
@@ -252,13 +267,13 @@ input:focus-visible {
 
 [data-theme="light"] .hero-title {
     background: none;
-    -webkit-text-fill-color: var(--text);
-    color: var(--text);
-    filter: none;
+    -webkit-text-fill-color: #1b1240;
+    color: #1b1240;
+    filter: drop-shadow(0 2px 10px rgba(255, 255, 255, 0.85));
 }
 
 [data-theme="light"] .gradient-text {
-    background: linear-gradient(90deg, #1f6fe0, #7c4ddb);
+    background: linear-gradient(90deg, #1d4ed8, #6d28d9);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -412,11 +427,18 @@ input:focus-visible {
     font-size: 1.1rem;
 }
 
+.section-cta {
+    text-align: center;
+    margin-top: 40px;
+}
+
 .container > h2 + :not(.section-intro) { margin-top: 48px; }
 
 /* ---------- Buttons (pill shaped) ---------- */
 .btn {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     padding: 12px 30px;
     border: none;
     border-radius: 999px;
@@ -440,7 +462,6 @@ input:focus-visible {
 
 .btn.small { padding: 8px 22px; font-size: 0.9rem; }
 
-/* state used after a click (Join / Send Request / Voted) */
 .btn.is-done {
     background: transparent;
     color: var(--c, var(--violet));
@@ -452,19 +473,18 @@ input:focus-visible {
 .btn.is-done:hover { transform: none; filter: none; box-shadow: none; }
 
 /* ==========================================================
-   CARD COLOUR CYCLE  (each card gets its own colour)
+   CARD COLOUR CYCLE
    ========================================================== */
-:is(.category-grid li, .stat-box, .chart-card, .voice-card, .tools-grid li,
+:is(.category-grid li, .stat-box, .chart-card, .voice-card, .spot-card, .tools-grid li,
     .poll-card, .chat-card, .user-card, .group-list li):nth-child(4n+1) { --c: var(--c1); --c2: var(--c1b); --cg: var(--c1g); }
-:is(.category-grid li, .stat-box, .chart-card, .voice-card, .tools-grid li,
+:is(.category-grid li, .stat-box, .chart-card, .voice-card, .spot-card, .tools-grid li,
     .poll-card, .chat-card, .user-card, .group-list li):nth-child(4n+2) { --c: var(--c2); --c2: var(--c2b); --cg: var(--c2g); }
-:is(.category-grid li, .stat-box, .chart-card, .voice-card, .tools-grid li,
+:is(.category-grid li, .stat-box, .chart-card, .voice-card, .spot-card, .tools-grid li,
     .poll-card, .chat-card, .user-card, .group-list li):nth-child(4n+3) { --c: var(--c3); --c2: var(--c3b); --cg: var(--c3g); }
-:is(.category-grid li, .stat-box, .chart-card, .voice-card, .tools-grid li,
+:is(.category-grid li, .stat-box, .chart-card, .voice-card, .spot-card, .tools-grid li,
     .poll-card, .chat-card, .user-card, .group-list li):nth-child(4n+4) { --c: var(--c4); --c2: var(--c4b); --cg: var(--c4g); }
 
-/* ---------- Shared card look ---------- */
-.category-grid li, .stat-box, .chart-card, .voice-card, .subtitle-panel,
+.category-grid li, .stat-box, .chart-card, .voice-card, .spot-card, .subtitle-panel,
 .tools-grid li, .poll-card, .chat-card, .user-card, .info-box {
     --c: var(--sec); --c2: var(--sec-2); --cg: var(--sec-glow);
     position: relative;
@@ -479,40 +499,36 @@ input:focus-visible {
                 box-shadow 0.3s ease, background 0.4s ease;
 }
 
-/* nth-child rules above must win over the fallback line above */
-:is(.category-grid li, .stat-box, .chart-card, .voice-card, .tools-grid li,
-    .poll-card, .chat-card, .user-card):nth-child(4n+1) { --c: var(--c1); --c2: var(--c1b); --cg: var(--c1g); }
-:is(.category-grid li, .stat-box, .chart-card, .voice-card, .tools-grid li,
-    .poll-card, .chat-card, .user-card):nth-child(4n+2) { --c: var(--c2); --c2: var(--c2b); --cg: var(--c2g); }
-:is(.category-grid li, .stat-box, .chart-card, .voice-card, .tools-grid li,
-    .poll-card, .chat-card, .user-card):nth-child(4n+3) { --c: var(--c3); --c2: var(--c3b); --cg: var(--c3g); }
-:is(.category-grid li, .stat-box, .chart-card, .voice-card, .tools-grid li,
-    .poll-card, .chat-card, .user-card):nth-child(4n+4) { --c: var(--c4); --c2: var(--c4b); --cg: var(--c4g); }
-
-/* coloured top edge */
 .category-grid li::before, .stat-box::before, .chart-card::before, .voice-card::before,
-.subtitle-panel::before, .tools-grid li::before, .poll-card::before, .chat-card::before,
-.user-card::before {
+.spot-card::before, .subtitle-panel::before, .tools-grid li::before, .poll-card::before,
+.chat-card::before, .user-card::before {
     content: "";
     position: absolute;
     top: 0; left: 0; right: 0;
     height: 6px;
     background: linear-gradient(90deg, var(--c), var(--c2));
+    z-index: 2;
 }
 
-/* soft colour wash from the top */
 .category-grid li::after, .stat-box::after, .chart-card::after, .voice-card::after,
-.subtitle-panel::after, .tools-grid li::after, .poll-card::after, .chat-card::after,
-.user-card::after {
+.spot-card::after, .subtitle-panel::after, .tools-grid li::after, .poll-card::after,
+.chat-card::after, .user-card::after {
     content: "";
     position: absolute;
     inset: 0;
     background: linear-gradient(180deg, var(--c), transparent 48%);
     opacity: var(--tint);
     pointer-events: none;
+    z-index: 0;
 }
 
-.category-grid li:hover, .stat-box:hover, .voice-card:hover,
+.category-grid li > *, .stat-box > *, .chart-card > *, .voice-card > *,
+.spot-card > *, .tools-grid li > *, .poll-card > *, .chat-card > *, .user-card > * {
+    position: relative;
+    z-index: 1;
+}
+
+.category-grid li:hover, .stat-box:hover, .voice-card:hover, .spot-card:hover,
 .tools-grid li:hover, .user-card:hover, .chart-card:hover {
     transform: translateY(-8px) rotate(-0.4deg);
     border-color: var(--c);
@@ -524,9 +540,18 @@ input:focus-visible {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 26px;
+    align-items: stretch;
 }
 
-.category-grid li { padding: 34px 28px 32px; color: var(--body); font-size: 1.02rem; line-height: 1.7; }
+.category-grid li {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 34px 28px 32px;
+    color: var(--body);
+    font-size: 1.02rem;
+    line-height: 1.7;
+}
 
 .category-grid li strong {
     display: block;
@@ -536,14 +561,6 @@ input:focus-visible {
     line-height: 1.25;
     color: var(--c);
     margin-bottom: 12px;
-}
-
-/* ==========================================================
-   CATEGORY ICONS  (CSS-only SVG icons)
-   Brain / Swords / Flower / Rocket
-   strong::before = rangeen bubble, strong::after = icon
-   ========================================================== */
-.category-grid li strong {
     position: relative;
     padding-top: 74px;
 }
@@ -602,22 +619,18 @@ input:focus-visible {
     box-shadow: 0 8px 18px var(--cg), inset 0 0 10px var(--cg);
 }
 
-/* 1) Psychological Thriller -> Brain */
 .category-grid li:nth-child(1) {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z'/%3E%3Cpath d='M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z'/%3E%3Cpath d='M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4'/%3E%3Cpath d='M17.599 6.5a3 3 0 0 0 .399-1.375'/%3E%3Cpath d='M6.003 5.125A3 3 0 0 0 6.401 6.5'/%3E%3Cpath d='M3.477 10.896a4 4 0 0 1 .585-.396'/%3E%3Cpath d='M19.938 10.5a4 4 0 0 1 .585.396'/%3E%3Cpath d='M6 18a4 4 0 0 1-1.967-.516'/%3E%3Cpath d='M19.967 17.484A4 4 0 0 1 18 18'/%3E%3C/svg%3E");
 }
 
-/* 2) Dark Fantasy & Action -> Crossed Swords */
 .category-grid li:nth-child(2) {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 17.5 3 6V3h3l11.5 11.5'/%3E%3Cpath d='M13 19l6-6'/%3E%3Cpath d='M16 16l4 4'/%3E%3Cpath d='M19 21l2-2'/%3E%3Cpath d='M14.5 6.5 18 3h3v3l-3.5 3.5'/%3E%3Cpath d='M5 14l6 6'/%3E%3Cpath d='M7 17l-3 3'/%3E%3Cpath d='M3 19l2 2'/%3E%3C/svg%3E");
 }
 
-/* 3) Slice of Life & Drama -> Sakura Flower */
 .category-grid li:nth-child(3) {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 7.5a4.5 4.5 0 1 1 4.5 4.5M12 7.5A4.5 4.5 0 1 0 7.5 12M12 7.5V9m-4.5 3a4.5 4.5 0 1 0 4.5 4.5M7.5 12H9m7.5 0a4.5 4.5 0 1 1-4.5 4.5m4.5-4.5H15m-3 4.5V15'/%3E%3Cpath d='m8 16 1.5-1.5'/%3E%3Cpath d='M14.5 9.5 16 8'/%3E%3Cpath d='m8 8 1.5 1.5'/%3E%3Cpath d='M14.5 14.5 16 16'/%3E%3C/svg%3E");
 }
 
-/* 4) Sci-Fi & Mecha -> Rocket */
 .category-grid li:nth-child(4) {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z'/%3E%3Cpath d='m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z'/%3E%3Cpath d='M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0'/%3E%3Cpath d='M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5'/%3E%3C/svg%3E");
 }
@@ -627,9 +640,17 @@ input:focus-visible {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
     gap: 26px;
+    align-items: stretch;
 }
 
-.stat-box { padding: 40px 28px; text-align: center; }
+.stat-box {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    height: 100%;
+    padding: 40px 28px;
+    text-align: center;
+}
 
 .stat-box h3 {
     font-size: 1.55rem;
@@ -639,17 +660,11 @@ input:focus-visible {
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-}
-
-.stat-box p { color: var(--body); font-size: 1.02rem; }
-
-/* ==========================================================
-   STAT ICONS  (CSS-only SVG icons — Platform Statistics)
-   ========================================================== */
-.stat-box h3 {
     position: relative;
     padding-top: 92px;
 }
+
+.stat-box p { color: var(--body); font-size: 1.02rem; }
 
 .stat-box h3::before {
     content: "";
@@ -680,12 +695,20 @@ input:focus-visible {
     animation: statFloat 3.6s ease-in-out infinite;
 }
 
-.stat-box:nth-child(2) h3::after { animation-delay: 0.5s; }
+.stat-box:nth-child(2) h3::after { animation-delay: 0.5s; animation-name: heartBeat; animation-duration: 1.8s; }
 .stat-box:nth-child(3) h3::after { animation-delay: 1s; }
 
 @keyframes statFloat {
     0%, 100% { transform: translateY(0); }
     50%      { transform: translateY(-4px); }
+}
+
+@keyframes heartBeat {
+    0%, 100% { transform: scale(1); }
+    14%      { transform: scale(1.14); }
+    28%      { transform: scale(1); }
+    42%      { transform: scale(1.10); }
+    56%      { transform: scale(1); }
 }
 
 .stat-box:hover h3::before {
@@ -704,50 +727,35 @@ input:focus-visible {
     box-shadow: 0 10px 22px var(--cg), inset 0 0 12px var(--cg);
 }
 
-/* 1) Total Anime Tracked -> Film strip */
 .stat-box:nth-child(1) {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='18' x='3' y='3' rx='2'/%3E%3Cpath d='M7 3v18'/%3E%3Cpath d='M3 7.5h4'/%3E%3Cpath d='M3 12h18'/%3E%3Cpath d='M3 16.5h4'/%3E%3Cpath d='M17 3v18'/%3E%3Cpath d='M17 7.5h4'/%3E%3Cpath d='M17 16.5h4'/%3E%3C/svg%3E");
 }
 
-/* 2) Anime Lovers -> Heart */
 .stat-box:nth-child(2) {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3C/svg%3E");
 }
 
-/* 3) Anime Haters -> Broken heart */
 .stat-box:nth-child(3) {
     --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3Cpath d='m12 13-1-1 2-2-3-3 2-2'/%3E%3C/svg%3E");
-}
-
-@keyframes heartBeat {
-    0%, 100% { transform: scale(1); }
-    14%      { transform: scale(1.14); }
-    28%      { transform: scale(1); }
-    42%      { transform: scale(1.10); }
-    56%      { transform: scale(1); }
-}
-
-.stat-box:nth-child(2) h3::after {
-    animation: heartBeat 1.8s ease-in-out infinite;
-}
-
-.stat-box:nth-child(2):hover h3::after {
-    animation: none;
-    transform: rotate(-8deg) scale(1.16);
 }
 
 /* ---------- Charts ---------- */
 .charts-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 26px;
+    align-items: stretch;
 }
 
-.chart-card { padding: 36px 28px 30px; }
+.chart-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 36px 28px 30px;
+}
 .chart-card h3 { margin-bottom: 26px; text-align: center; font-size: 1.3rem; color: var(--c); }
 
-/* Donut */
-.donut-wrap { display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.donut-wrap { display: flex; flex-direction: column; align-items: center; gap: 22px; margin: auto 0; }
 
 .donut {
     --size: 170px;
@@ -792,7 +800,6 @@ input:focus-visible {
 }
 .legend li.haters::before { background: var(--pink); }
 
-/* Bars */
 .bar-row { margin-bottom: 20px; }
 .bar-label { display: flex; justify-content: space-between; font-size: 0.98rem; color: var(--body); margin-bottom: 7px; }
 .bar-label b { font-family: "Fredoka", sans-serif; color: var(--text); font-weight: 600; }
@@ -808,7 +815,6 @@ input:focus-visible {
 .bar-fill.green { background: linear-gradient(90deg, #059669, #34d399); box-shadow: 0 0 12px rgba(52, 211, 153, 0.45); }
 .bar-fill.pink  { background: linear-gradient(90deg, #f59e0b, #fbbf24); box-shadow: 0 0 12px rgba(251, 191, 36, 0.45); }
 
-/* Columns */
 .column-chart {
     display: flex;
     align-items: flex-end;
@@ -854,24 +860,78 @@ input:focus-visible {
 
 .spacer { height: 30px; }
 
-/* ---------- Voice actors ---------- */
+/* ---------- Voice, Browse & Spotlight grids ---------- */
 .voice-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 26px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 28px 24px;
+    align-items: stretch;
 }
 
-.voice-card { padding: 40px 22px 32px; text-align: center; }
-.voice-card h3 { margin: 18px 0 8px; font-size: 1.25rem; font-family: "Fredoka", "Quicksand", sans-serif; font-weight: 600; }
-.voice-card p { color: var(--body); font-size: 1rem; }
-.voice-card strong { color: var(--c); font-weight: 700; }
+@media (max-width: 1000px) {
+    .voice-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 
-.voice-avatar, .user-avatar {
+@media (max-width: 560px) {
+    .voice-grid { grid-template-columns: 1fr; }
+}
+
+.voice-card,
+.spot-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    padding: 36px 24px 30px;
+    border-radius: 28px;
+    text-align: center;
+}
+
+.voice-card h3,
+.spot-card h3 {
+    margin: 20px 0 10px;
+    font-size: 1.2rem;
+    line-height: 1.32;
+    font-family: "Fredoka", "Quicksand", sans-serif;
+    font-weight: 600;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.voice-card p,
+.spot-card p {
+    flex: 1 1 auto;
+    max-width: 24ch;
+    margin: 0 auto 22px;
+    color: var(--body);
+    font-size: 0.96rem;
+    line-height: 1.55;
+}
+
+.voice-card strong,
+.spot-card strong { color: var(--c); font-weight: 700; }
+
+.voice-card .btn,
+.spot-card .btn {
+    margin-top: auto;
+    padding: 10px 26px;
+    font-size: 0.95rem;
+}
+
+.spot-card .btn + .btn {
+    margin-top: 10px;
+}
+
+.voice-avatar,
+.user-avatar {
     position: relative;
     z-index: 1;
-    width: 80px; height: 80px;
+    width: 84px;
+    height: 84px;
+    flex-shrink: 0;
     margin: 0 auto;
     border-radius: 50%;
+    overflow: hidden;
     display: grid;
     place-items: center;
     background: linear-gradient(135deg, var(--c), var(--c2));
@@ -880,6 +940,14 @@ input:focus-visible {
     font-weight: 600;
     font-size: 1.5rem;
     box-shadow: 0 0 0 6px var(--cg), 0 0 28px var(--cg);
+}
+
+.voice-avatar img,
+.user-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
 }
 
 /* ---------- Watch & subtitles ---------- */
@@ -912,6 +980,13 @@ input:focus-visible {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 26px;
+    align-items: stretch;
+}
+
+.tools-grid li {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
 }
 
 .tools-grid li a { display: block; height: 100%; padding: 34px 26px 30px; color: var(--body); font-size: 1rem; }
@@ -930,11 +1005,17 @@ input:focus-visible {
 /* ---------- Polls ---------- */
 .poll-layout, .chat-layout {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 26px;
+    align-items: stretch;
 }
 
-.poll-card, .chat-card { padding: 38px 28px 30px; }
+.poll-card, .chat-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 38px 28px 30px;
+}
 .poll-card h3, .chat-card h3 { margin-bottom: 22px; font-size: 1.3rem; color: var(--c); }
 
 .poll-option {
@@ -954,7 +1035,7 @@ input:focus-visible {
 .poll-option:has(input:checked) { border-color: var(--c); background: var(--cg); color: var(--text); }
 .poll-option input { accent-color: var(--c); width: 17px; height: 17px; }
 
-#createPollForm { display: flex; flex-direction: column; gap: 14px; }
+#createPollForm { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 
 #createPollForm input[type="text"], .chat-input input {
     width: 100%;
@@ -977,7 +1058,7 @@ input:focus-visible {
     box-shadow: 0 0 0 4px var(--cg);
 }
 
-#pollForm .btn, #createPollForm .btn { margin-top: 8px; }
+#pollForm .btn, #createPollForm .btn { margin-top: auto; align-self: flex-start; }
 
 .poll-results { margin-top: 20px; font-size: 0.98rem; color: var(--body); }
 .poll-results:empty { display: none; }
@@ -1021,7 +1102,7 @@ input:focus-visible {
     30%           { transform: translateY(-6px); opacity: 1; }
 }
 
-.chat-input { display: flex; gap: 10px; }
+.chat-input { display: flex; gap: 10px; margin-top: auto; }
 
 /* Group list */
 .group-list { display: flex; flex-direction: column; gap: 14px; }
@@ -1046,29 +1127,58 @@ input:focus-visible {
 .mini-track { height: 9px; border-radius: 999px; background: var(--track); overflow: hidden; }
 .mini-fill { height: 100%; width: calc(var(--value) * 1%); border-radius: 999px; background: linear-gradient(90deg, var(--c), var(--c2)); }
 
-/* ---------- Live connection ---------- */
+/* ---------- Live connection & User cards ---------- */
 .connect-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
     gap: 26px;
+    align-items: stretch;
 }
 
-.user-card { padding: 40px 22px 32px; text-align: center; }
-.user-card h3 { margin: 18px 0 6px; font-size: 1.25rem; }
-.user-card p { color: var(--body); font-size: 1rem; margin-bottom: 18px; }
+.user-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+    padding: 36px 24px 32px;
+    text-align: center;
+}
 
-.status { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+.user-card h3 {
+    margin: 18px 0 8px;
+    font-size: 1.25rem;
+    text-transform: capitalize;
+}
+
+.user-card p {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    color: var(--body);
+    font-size: 1rem;
+    margin: 0 0 20px;
+}
+
+.user-card .btn {
+    margin-top: auto;
+}
+
+.status { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; flex-shrink: 0; }
 .status.online { background: var(--mint); box-shadow: 0 0 10px var(--mint); }
 .status.away   { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
 
 /* ---------- Benefits & shortcomings ---------- */
 .info-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
     gap: 26px;
+    align-items: stretch;
 }
 
-.info-box { padding: 38px 32px; }
+.info-box { padding: 38px 32px; height: 100%; }
 .info-box h3 { margin-bottom: 18px; font-size: 1.4rem; }
 
 .info-box.benefits {
@@ -1110,38 +1220,8 @@ footer::before {
 }
 
 /* ==========================================================
-   RESPONSIVE
+   SEARCH RESULTS, POLL PREVIEW & AVATARS
    ========================================================== */
-@media (max-width: 700px) {
-    .hero-section { padding: 40px 5%; min-height: auto; }
-    .hero-bg { object-position: 72% center; }
-    .hero-overlay { background: var(--hero-overlay-mobile); }
-
-    .search-container { flex-wrap: wrap; padding: 12px; }
-    .search-container input { flex: 1 1 100%; order: 2; }
-    .search-icon { display: none; }
-    .search-container button { flex: 1 1 100%; order: 3; justify-content: center; }
-
-    .section-base, .section-alt { padding: 66px 0; }
-    .container { padding: 0 6%; }
-
-    .group-list li { grid-template-columns: 1fr; }
-    .group-list .btn { grid-column: 1; grid-row: auto; justify-self: start; }
-}
-
-/* ==========================================================
-   ACCESSIBILITY — "reduce motion"
-   ========================================================== */
-@media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-    }
-}
-
-/* ===== Search results: poster cards (overlap fix) ===== */
 #searchResults .voice-grid {
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     align-items: stretch;
@@ -1170,6 +1250,7 @@ footer::before {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    object-position: center top;
     border-radius: 0 !important;
 }
 
@@ -1187,12 +1268,7 @@ footer::before {
 #searchResults .voice-card .btn {
     margin-top: 16px !important;
 }
-.voice-avatar { overflow: hidden; }
-.voice-avatar img { width: 100%; height: 100%; object-fit: cover; }
 
-/* ==========================================================
-   HOME POLL PREVIEW  (random community poll)
-   ========================================================== */
 #homePoll {
     display: flex;
     flex-direction: column;
@@ -1289,27 +1365,150 @@ footer::before {
     text-decoration: none;
 }
 
-/* ---------- Community friend list helper ---------- */
-.who-box{flex:1;min-width:0;display:grid}
-.who-box .nm{flex:none}
-.who-box .why{color:var(--muted);font-size:.8rem}
+#browseGrid .voice-card > div:first-of-type,
+#spotlightGrid .spot-card > div:first-of-type,
+#voices .voice-card > div:first-of-type,
+#fansGrid .user-card > div:first-of-type,
+.voice-card .voice-avatar,
+.spot-card .voice-avatar,
+.user-card .user-avatar {
+    width: 96px !important;
+    height: 96px !important;
+    min-width: 96px !important;
+    max-width: 96px !important;
+    min-height: 96px !important;
+    max-height: 96px !important;
+    aspect-ratio: 1 / 1 !important;
+    border-radius: 50% !important;
+    overflow: hidden !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    flex: 0 0 96px !important;
+    display: grid !important;
+    place-items: center !important;
+}
 
-/* ---------- Story spotlight ---------- */
-#spotlightGrid{grid-template-columns:repeat(4,1fr)}
+#browseGrid .voice-card img,
+#spotlightGrid .spot-card img,
+#voices .voice-card img,
+#fansGrid .user-card img,
+.voice-card img,
+.spot-card img,
+.user-card img {
+    width: 96px !important;
+    height: 96px !important;
+    min-width: 96px !important;
+    max-width: 96px !important;
+    min-height: 96px !important;
+    max-height: 96px !important;
+    aspect-ratio: 1 / 1 !important;
+    border-radius: 50% !important;
+    object-fit: cover !important;
+    object-position: center top !important;
+    display: block !important;
+    margin: 0 auto !important;
+}
 
-@media (max-width:1000px){
-  #spotlightGrid{grid-template-columns:repeat(2,1fr)}
+/* ==========================================================
+   RESPONSIVE & ACCESSIBILITY
+   ========================================================== */
+@media (max-width: 900px) {
+    .hero-section {
+        display: grid;
+        grid-template-columns: 6% minmax(0, 1fr) 6%;
+        grid-template-rows: auto auto auto;
+        align-items: start;
+        min-height: auto;
+        padding: 0 0 44px;
+    }
+
+    .hero-content { display: contents; }
+
+    .hero-badge {
+        grid-column: 2;
+        grid-row: 1;
+        justify-self: start;
+        margin: 36px 0 18px;
+        position: relative;
+        z-index: 2;
+    }
+
+    .hero-title {
+        grid-column: 2;
+        grid-row: 2;
+        margin: 0;
+        padding-bottom: clamp(40px, 14vw, 90px);
+        position: relative;
+        z-index: 2;
+    }
+
+    .search-container {
+        grid-column: 2;
+        grid-row: 3;
+        margin-top: 16px;
+        position: relative;
+        z-index: 2;
+    }
+
+    .hero-bg,
+    .hero-overlay,
+    .hero-glow {
+        grid-column: 1 / -1;
+        grid-row: 1 / 3;
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
+
+    .hero-bg {
+        object-fit: cover;
+        object-position: 85% center;
+        -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+                mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+    }
+
+    .hero-overlay {
+        background: var(--hero-overlay-mobile);
+        opacity: 0.85;
+    }
 }
-@media (max-width:560px){
-  #spotlightGrid{grid-template-columns:1fr}
+
+@media (max-width: 700px) {
+    .search-container { flex-wrap: wrap; padding: 12px; }
+    .search-container input { flex: 1 1 100%; order: 2; }
+    .search-icon { display: none; }
+    .search-container button { flex: 1 1 100%; order: 3; justify-content: center; }
+
+    .section-base, .section-alt { padding: 66px 0; }
+    .container { padding: 0 6%; }
+
+    .group-list li { grid-template-columns: 1fr; }
+    .group-list .btn { grid-column: 1; grid-row: auto; justify-self: start; }
 }
-#spotlightGrid .spot-card{display:flex;flex-direction:column;align-items:center;padding:22px 18px 26px}
-#spotlightGrid .voice-avatar{
-    display:block;width:100%;max-width:170px;height:auto;aspect-ratio:2/3;
-    margin:0 0 18px;border-radius:16px;overflow:hidden;
+
+@media (max-width: 480px) {
+    .hero-badge { font-size: 0.72rem; letter-spacing: 0.08em; padding: 8px 16px; }
+    .hero-title { margin-bottom: 28px; }
+    .chart-card { padding: 30px 18px 24px; }
+    .category-grid li, .info-box { padding-left: 20px; padding-right: 20px; }
+    .poll-card, .chat-card { padding: 32px 18px 24px; }
+    .column-chart { gap: 6px; }
+    .legend { flex-wrap: wrap; justify-content: center; gap: 10px 18px; }
 }
-#spotlightGrid .voice-avatar img{width:100%;height:100%;object-fit:cover;border-radius:0}
-#spotlightGrid .spot-card h3{margin:0 0 10px;font-size:1.1rem;line-height:1.35}
-#spotlightGrid .spot-card p{flex:1;font-size:.95rem}
-#spotlightGrid .spot-card .btn{margin-top:16px;text-decoration:none}
-#spotlightGrid .spot-card .btn + .btn{margin-top:10px}
+
+@media (hover: none) {
+    .category-grid li:hover, .stat-box:hover, .voice-card:hover,
+    .spot-card:hover, .tools-grid li:hover, .user-card:hover, .chart-card:hover {
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

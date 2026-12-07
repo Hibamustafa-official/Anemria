@@ -1,5 +1,5 @@
 /* ==========================================================
-   ANEMRIA HUB — style2.css  (anime-list.html)
+   Anemria — style2.css  (anime-list.html)
    Explorer & Story page — same look as index.html
    Headings: Fredoka | Body: Quicksand | Search: Poppins
    Dark (default) + Light mode via [data-theme] on <html>
@@ -826,4 +826,21 @@ footer::before {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}/* ===== RESPONSIVE FIX: explorer ===== */
+html, body { max-width: 100%; overflow-x: clip; }
+
+.story-card h3 { overflow-wrap: anywhere; }
+
+@media (max-width: 700px) {
+    .search-section .section-intro { font-size: 1.05rem; line-height: 1.7; }
+    .search-section .container > h2 { font-size: clamp(1.8rem, 8vw, 2.4rem); }
+    .search-section .search-container input { font-size: 1rem; }
+    .search-section .search-container button { width: 100%; }
+}
+
+@media (max-width: 480px) {
+    .story-card { padding: 30px 18px 26px; }
+    .story-card h3 { font-size: 1.3rem; }
+    .story-meta li { font-size: 0.8rem; padding: 4px 12px; }
+    .story-chars span { font-size: 0.82rem; padding: 5px 14px; }
 }

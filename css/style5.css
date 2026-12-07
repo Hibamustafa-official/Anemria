@@ -1,5 +1,5 @@
 /* ==========================================================
-   ANEMRIA HUB - Community Hub page (style5.css)  [refined]
+   Anemria - Community Hub page (style5.css)  [refined]
    Headings: Fredoka | Body: Quicksand
    Dark (default) + Light via [data-theme] on <html>
 
@@ -98,8 +98,15 @@ button{cursor:pointer}
    - profile chip header mein kabhi nahi dikhni chahiye
    ========================================================== */
 #site-header{display:contents}
-.site-header .profile-chip,
-.site-header #profileBox{display:none!important}
+.site-header .profile-chip:not([hidden]),
+.site-header #profileBox:not([hidden]){
+  display:inline-flex!important;
+  align-items:center!important;
+}
+.site-header .profile-chip[hidden],
+.site-header #profileBox[hidden]{
+  display:none!important;
+}
 
 /* ==========================================================
    4. PAGE HEAD, STATS AND TABS
@@ -572,4 +579,71 @@ input::placeholder,.composer-text{color:var(--muted);opacity:.9}
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important}
   .chip:hover,.pcard:hover,.poll:hover{transform:none}
+}
+/* ==========================================================
+   COMMUNITY HUB - Clean Pill & Card Edge Rendering Fix
+   ========================================================== */
+.chip,
+.chip[aria-pressed="true"],
+.tool-btn,
+.tool-btn[aria-pressed="true"],
+.btn,
+.btn.go {
+  background-clip: padding-box;
+  -webkit-background-clip: padding-box;
+}
+
+.chips .chip[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--btn);
+  background-origin: border-box;
+  background-clip: border-box;
+  -webkit-background-clip: border-box;
+  color: #fff;
+}
+
+.tool-btn[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--btn);
+  background-origin: border-box;
+  background-clip: border-box;
+  -webkit-background-clip: border-box;
+  color: #fff;
+}
+
+.opt {
+  background-clip: padding-box;
+  -webkit-background-clip: padding-box;
+}
+
+.opt .bar {
+  border-radius: 14px 0 0 14px;
+}
+/* ===== RESPONSIVE FIX: community ===== */
+.stats { max-width: 100%; }
+
+@media (max-width: 800px) {
+    .poll-list { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 480px) {
+    .tabs { gap: 18px; }
+    .tab { font-size: 1rem; }
+    .stats { gap: 14px; padding: 12px 18px; }
+    .stat b { font-size: 1.6rem; }
+    .search { height: 52px; padding: 0 18px; }
+    .poll { padding: 20px; }
+    .box { padding: 18px 14px; }
+    .dm-msgs { padding: 16px 12px; }
+    .dm-send { padding: 12px; }
+    dialog { padding: 22px 18px; }
+}
+
+dialog { max-height: 92vh; overflow-y: auto; }
+@supports (height: 100dvh) {
+    dialog { max-height: 92dvh; }
+    .dm { height: 62dvh; }
+}
+@media (min-width: 1001px) {
+    .dm { height: auto; }
 }
